@@ -1,0 +1,14 @@
+version: "3"
+
+tasks:
+  scout:
+    desc: Rank rising repos in a niche. Usage, task scout -- --period month "speech to text" dictation
+    env:
+      GITHUB_TOKEN:
+        sh: gh auth token
+    cmds:
+      - bun scripts/scout.ts {{.CLI_ARGS}}
+
+  typecheck:
+    cmds:
+      - bunx tsc

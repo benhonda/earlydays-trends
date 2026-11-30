@@ -1,0 +1,25 @@
+name: Wrong or outdated answer
+description: A search missed a repo, ranked one wrongly, or returned something stale.
+labels: [wrong-answer]
+body:
+  - type: textarea
+    id: query
+    attributes:
+      label: What you asked
+      description: The niche, the phrasings, and any filters (period, language, age).
+    validations:
+      required: true
+  - type: textarea
+    id: got
+    attributes:
+      label: What came back
+      description: Paste the relevant results.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and why
+      description: Name the repos that should have appeared or ranked differently, with evidence (star history, links).
+    validations:
+      required: true
