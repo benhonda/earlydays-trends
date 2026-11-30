@@ -2,7 +2,7 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "earlydays-trends",
 	"main": "src/index.ts",
-	"account_id": "<CLOUDFLARE_ACCOUNT_ID>",
+	"account_id": "28bed58e358c9cce6d3e8a62ed72093e",
 	"workers_dev": true,
 	"preview_urls": false,
 	"compatibility_date": "2026-11-30",
@@ -12,11 +12,11 @@
 	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
 	"kv_namespaces": [
 		// The binding name must stay OAUTH_KV: the provider requires it.
-		{ "binding": "OAUTH_KV", "id": "<OAUTH_KV_ID — from `task mcp:kv-create`>" },
-		{ "binding": "CACHE_KV", "id": "<CACHE_KV_ID — from `task mcp:kv-create`>" }
+		{ "binding": "OAUTH_KV", "id": "d7f400aedf3247129f672ce9875ba77e" },
+		{ "binding": "CACHE_KV", "id": "a772b2898f05476686b6150a094c9825" }
 	],
 	"vars": {
-		"MCP_RESOURCE": "https://earlydays-trends.<WORKERS_SUBDOMAIN>.workers.dev/mcp"
+		"MCP_RESOURCE": "https://earlydays-trends.ben-28b.workers.dev/mcp"
 	},
 	"observability": { "enabled": true },
 	"dev": { "port": 8989 }
