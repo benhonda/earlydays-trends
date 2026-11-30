@@ -1,21 +1,23 @@
 version: "3"
 
 tasks:
+  typecheck:
+    desc: Typecheck every package (the Worker regenerates its Env types first)
+    cmds:
+      - bun run --filter '*' typecheck
+
   scout:
     desc: Run the engine against real GitHub. Usage, task scout -- find|measure|history <args>
+    dir: packages/engine
     env:
       GITHUB_TOKEN:
         sh: gh auth token
     cmds:
-      - bun scripts/scout.ts {{.CLI_ARGS}}
-
-  typecheck:
-    desc: Typecheck the engine and the Worker (regenerates Worker Env types first)
-    cmds:
-      - bun run typecheck
+      - bun cli.ts {{.CLI_ARGS}}
 
   mcp:cf-whoami:
     desc: Show the Cloudflare accounts your token reaches
+    dir: mcp
     interactive: true
     env: &cf-env
       CLOUDFLARE_API_TOKEN:
@@ -24,16 +26,18 @@ tasks:
       - bunx wrangler whoami
 
   mcp:kv-create:
-    desc: Create the OAuth and cache KV namespaces (decline the auto-edit; paste ids into wrangler.jsonc)
+    desc: Create the OAuth and cache KV namespaces (decline the auto-edit; paste ids into mcp/wrangler.jsonc)
+    dir: mcp
     interactive: true
     env: *cf-env
     cmds:
-      - 'echo ">> Answer N to \"add it on your behalf?\". Paste each printed id into wrangler.jsonc: earlydays-trends-oauth -> OAUTH_KV, earlydays-trends-cache -> CACHE_KV."'
+      - 'echo ">> Answer N to \"add it on your behalf?\". Paste each printed id into mcp/wrangler.jsonc: earlydays-trends-oauth -> OAUTH_KV, earlydays-trends-cache -> CACHE_KV."'
       - bunx wrangler kv namespace create earlydays-trends-oauth
       - bunx wrangler kv namespace create earlydays-trends-cache
 
   mcp:secrets:
     desc: Set the Worker's production secrets (prompts for each)
+    dir: mcp
     interactive: true
     env: *cf-env
     cmds:
@@ -42,6 +46,7 @@ tasks:
 
   mcp:secret:github:
     desc: Rotate the GitHub OAuth App client secret
+    dir: mcp
     interactive: true
     env: *cf-env
     cmds:
@@ -49,18 +54,21 @@ tasks:
 
   mcp:dev:
     desc: Run the Worker + MCP Inspector together (mprocs)
+    dir: mcp
     interactive: true
     cmds:
       - bunx mprocs
 
   mcp:inspector:
     desc: Launch only the MCP Inspector (e.g. against the deployed /mcp URL)
+    dir: mcp
     interactive: true
     cmds:
       - bunx @modelcontextprotocol/inspector
 
   mcp:deploy:
     desc: Deploy the Worker to Cloudflare
+    dir: mcp
     interactive: true
     env: *cf-env
     cmds:
@@ -68,6 +76,7 @@ tasks:
 
   mcp:tail:
     desc: Stream live Worker logs (auth events, errors)
+    dir: mcp
     interactive: true
     env: *cf-env
     cmds:

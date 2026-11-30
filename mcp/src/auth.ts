@@ -14,6 +14,8 @@ export type Props = z.infer<typeof Props>;
 declare global {
   interface Env {
     OAUTH_PROVIDER: OAuthHelpers;
+    GITHUB_CLIENT_ID: string;
+    GITHUB_CLIENT_SECRET: string;
   }
 }
 

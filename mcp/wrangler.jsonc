@@ -1,7 +1,7 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "earlydays-trends",
-	"main": "src/worker/index.ts",
+	"main": "src/index.ts",
 	"account_id": "<CLOUDFLARE_ACCOUNT_ID>",
 	"workers_dev": true,
 	"preview_urls": false,

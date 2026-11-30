@@ -75,7 +75,15 @@ Flags (thresholds `[open]`, to be tuned on real examples):
 
 ## Stack
 
-One Cloudflare Worker (`src/worker/`, `wrangler.jsonc`) serving the MCP endpoint and later the web app, following the MCP stack's upstream-OAuth shape with GitHub as the sign-in provider. `[settled]` 2026-11-30. Checked that day:
+Bun workspace, one folder per deployable. `[settled]` 2026-11-30
+
+| Folder | What |
+|---|---|
+| `packages/engine/` | Ranking engine + GitHub client, shared by every surface. `task scout` runs it from the command line. |
+| `mcp/` | Cloudflare Worker: the MCP endpoint and its GitHub sign-in. |
+| `web/` | Step 3. `[open]` Hosting not chosen. Vercel would need its own GitHub OAuth App and its own cache (Workers KV is Cloudflare-only). |
+
+The MCP Worker uses `@cloudflare/workers-oauth-provider` with GitHub as the upstream sign-in. `[settled]` 2026-11-30. Checked that day:
 - **Needs Workers Paid ($5/month).** The free plan allows 50 outbound calls per request; `find_rising` makes ~210. Paid allows 10,000.
 - **Cache in Workers KV,** keyed by repo and UTC day. The Cache API only works on custom domains, not `workers.dev`.
 - **GitHub token in the grant's encrypted props.** No scopes requested; GitHub OAuth App tokens don't expire, so the grant slides 30 days while in use. Revoking the app on GitHub kills access at once: tools then answer "reconnect".

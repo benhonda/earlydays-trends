@@ -11,5 +11,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src/worker", "src/engine.ts", "src/github.ts", "worker-configuration.d.ts"]
+  "include": ["src", "worker-configuration.d.ts"]
 }

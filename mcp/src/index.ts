@@ -2,8 +2,17 @@ import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
-import { FindRisingInput, MeasureReposInput, StarHistoryInput, findRising, measureRepos, starHistory } from "../engine";
-import { GitHubError, createGitHub, type GitHub } from "../github";
+import {
+  FindRisingInput,
+  GitHubError,
+  MeasureReposInput,
+  StarHistoryInput,
+  createGitHub,
+  findRising,
+  measureRepos,
+  starHistory,
+  type GitHub,
+} from "@earlydays/engine";
 import { Props, authHandler } from "./auth";
 import { kvDailyCache } from "./cache";
 

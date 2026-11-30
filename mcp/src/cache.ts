@@ -1,4 +1,4 @@
-import type { DailyCache } from "../github";
+import type { DailyCache } from "@earlydays/engine";
 
 export function kvDailyCache(kv: KVNamespace, now = new Date()): DailyCache {
   const day = now.toISOString().slice(0, 10);

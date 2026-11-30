@@ -1,6 +1,5 @@
 import { parseArgs } from "node:util";
-import { findRising, measureRepos, starHistory, type RepoMomentum } from "../src/engine";
-import { createGitHub } from "../src/github";
+import { createGitHub, findRising, measureRepos, starHistory, type RepoMomentum } from "./src";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
