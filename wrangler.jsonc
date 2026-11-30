@@ -1,0 +1,23 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "earlydays-trends",
+	"main": "src/worker/index.ts",
+	"account_id": "<CLOUDFLARE_ACCOUNT_ID>",
+	"workers_dev": true,
+	"preview_urls": false,
+	"compatibility_date": "2026-11-30",
+	// nodejs_compat: needed by agents/mcp/server (AsyncLocalStorage).
+	// global_fetch_strictly_public: all fetch() goes over the public internet. Enables claude.ai's
+	// CIMD auth path and hardens the OAuth server against SSRF.
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"kv_namespaces": [
+		// The binding name must stay OAUTH_KV: the provider requires it.
+		{ "binding": "OAUTH_KV", "id": "<OAUTH_KV_ID — from `task mcp:kv-create`>" },
+		{ "binding": "CACHE_KV", "id": "<CACHE_KV_ID — from `task mcp:kv-create`>" }
+	],
+	"vars": {
+		"MCP_RESOURCE": "https://earlydays-trends.<WORKERS_SUBDOMAIN>.workers.dev/mcp"
+	},
+	"observability": { "enabled": true },
+	"dev": { "port": 8989 }
+}

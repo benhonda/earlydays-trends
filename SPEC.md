@@ -75,7 +75,12 @@ Flags (thresholds `[open]`, to be tuned on real examples):
 
 ## Stack
 
-`[assumption]` One Cloudflare Worker serving the MCP endpoint and the web app, following the MCP stack's upstream-OAuth shape with GitHub as the sign-in provider. Cache in Workers KV. Verify the current library APIs at build time.
+One Cloudflare Worker (`src/worker/`, `wrangler.jsonc`) serving the MCP endpoint and later the web app, following the MCP stack's upstream-OAuth shape with GitHub as the sign-in provider. `[settled]` 2026-11-30. Checked that day:
+- **Needs Workers Paid ($5/month).** The free plan allows 50 outbound calls per request; `find_rising` makes ~210. Paid allows 10,000.
+- **Cache in Workers KV,** keyed by repo and UTC day. The Cache API only works on custom domains, not `workers.dev`.
+- **GitHub token in the grant's encrypted props.** No scopes requested; GitHub OAuth App tokens don't expire, so the grant slides 30 days while in use. Revoking the app on GitHub kills access at once: tools then answer "reconnect".
+- Hosted on the owner's personal Cloudflare account, Workers Paid. `[settled]` 2026-11-30
+- `[open]` A sign-in path for clients that can't receive a browser redirect (dev containers, SSH). Accepting a raw GitHub token is outside the MCP auth spec; the usual answer is a key minted on our site after GitHub sign-in.
 
 The web app shows a few pre-built niches from cache without sign-in. Searching needs GitHub sign-in, so each search uses the visitor's own rate limits. `[settled]` 2026-11-30
 

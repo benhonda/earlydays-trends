@@ -1,0 +1,5 @@
+procs:
+  worker:
+    shell: bunx wrangler dev
+  inspector:
+    shell: bunx @modelcontextprotocol/inspector

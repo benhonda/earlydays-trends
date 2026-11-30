@@ -2,7 +2,7 @@ version: "3"
 
 tasks:
   scout:
-    desc: Rank rising repos in a niche. Usage, task scout -- --period month "speech to text" dictation
+    desc: Run the engine against real GitHub. Usage, task scout -- find|measure|history <args>
     env:
       GITHUB_TOKEN:
         sh: gh auth token
@@ -10,5 +10,65 @@ tasks:
       - bun scripts/scout.ts {{.CLI_ARGS}}
 
   typecheck:
+    desc: Typecheck the engine and the Worker (regenerates Worker Env types first)
     cmds:
-      - bunx tsc
+      - bun run typecheck
+
+  mcp:cf-whoami:
+    desc: Show the Cloudflare accounts your token reaches
+    interactive: true
+    env: &cf-env
+      CLOUDFLARE_API_TOKEN:
+        sh: cf-token
+    cmds:
+      - bunx wrangler whoami
+
+  mcp:kv-create:
+    desc: Create the OAuth and cache KV namespaces (decline the auto-edit; paste ids into wrangler.jsonc)
+    interactive: true
+    env: *cf-env
+    cmds:
+      - 'echo ">> Answer N to \"add it on your behalf?\". Paste each printed id into wrangler.jsonc: earlydays-trends-oauth -> OAUTH_KV, earlydays-trends-cache -> CACHE_KV."'
+      - bunx wrangler kv namespace create earlydays-trends-oauth
+      - bunx wrangler kv namespace create earlydays-trends-cache
+
+  mcp:secrets:
+    desc: Set the Worker's production secrets (prompts for each)
+    interactive: true
+    env: *cf-env
+    cmds:
+      - bunx wrangler secret put GITHUB_CLIENT_ID
+      - bunx wrangler secret put GITHUB_CLIENT_SECRET
+
+  mcp:secret:github:
+    desc: Rotate the GitHub OAuth App client secret
+    interactive: true
+    env: *cf-env
+    cmds:
+      - bunx wrangler secret put GITHUB_CLIENT_SECRET
+
+  mcp:dev:
+    desc: Run the Worker + MCP Inspector together (mprocs)
+    interactive: true
+    cmds:
+      - bunx mprocs
+
+  mcp:inspector:
+    desc: Launch only the MCP Inspector (e.g. against the deployed /mcp URL)
+    interactive: true
+    cmds:
+      - bunx @modelcontextprotocol/inspector
+
+  mcp:deploy:
+    desc: Deploy the Worker to Cloudflare
+    interactive: true
+    env: *cf-env
+    cmds:
+      - bunx wrangler deploy {{.CLI_ARGS}}
+
+  mcp:tail:
+    desc: Stream live Worker logs (auth events, errors)
+    interactive: true
+    env: *cf-env
+    cmds:
+      - bunx wrangler tail {{.CLI_ARGS}}

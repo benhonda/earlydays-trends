@@ -1,0 +1,5 @@
+# Copy to .dev.vars (gitignored) for `task mcp:dev`.
+# A separate GitHub OAuth App for local dev, with callback http://localhost:8989/callback
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+MCP_RESOURCE=http://localhost:8989/mcp

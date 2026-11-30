@@ -43,7 +43,11 @@ export class GitHubError extends Error {
 
 export type GitHub = ReturnType<typeof createGitHub>;
 
-export function createGitHub(token: string) {
+export type DailyCache = (key: string, load: () => Promise<unknown>) => Promise<unknown>;
+
+const noCache: DailyCache = (_key, load) => load();
+
+export function createGitHub(token: string, cache: DailyCache = noCache) {
   async function request(path: string, retried = false): Promise<Response> {
     const res = await fetch(`${API}${path}`, {
       headers: {
@@ -60,7 +64,7 @@ export function createGitHub(token: string) {
       const waitMs = reset * 1000 - Date.now() + 1000;
       const windowExhausted = res.headers.get("x-ratelimit-remaining") === "0";
       if (!retried && windowExhausted && waitMs > 0 && waitMs <= MAX_RATE_LIMIT_WAIT_MS) {
-        await Bun.sleep(waitMs);
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
         return request(path, true);
       }
       const at = reset ? new Date(reset * 1000).toISOString() : "unknown";
@@ -77,8 +81,10 @@ export function createGitHub(token: string) {
     },
 
     async starHistory(fullName: string) {
-      const res = await request(`/repos/${fullName}/stargazers/history`);
-      return z.array(StarWeek).parse(await res.json());
+      const raw = await cache(`star-history:${fullName.toLowerCase()}`, async () =>
+        (await request(`/repos/${fullName}/stargazers/history`)).json(),
+      );
+      return z.array(StarWeek).parse(raw);
     },
 
     async repo(fullName: string) {
