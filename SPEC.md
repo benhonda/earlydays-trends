@@ -88,7 +88,8 @@ The MCP Worker uses `@cloudflare/workers-oauth-provider` with GitHub as the upst
 - **Cache in Workers KV,** keyed by repo and UTC day. The Cache API only works on custom domains, not `workers.dev`.
 - **GitHub token in the grant's encrypted props.** No scopes requested; GitHub OAuth App tokens don't expire, so the grant slides 30 days while in use. Revoking the app on GitHub kills access at once: tools then answer "reconnect".
 - Hosted on the owner's personal Cloudflare account, Workers Paid. `[settled]` 2026-11-30
-- `[open]` A sign-in path for clients that can't receive a browser redirect (dev containers, SSH). Accepting a raw GitHub token is outside the MCP auth spec; the usual answer is a key minted on our site after GitHub sign-in.
+- Proven end to end locally on 2026-11-30: Claude Code in a VS Code dev container → consent page → GitHub sign-in → token → `find_rising` answered in 22 s, star histories cached in KV. The redirect back into the dev container worked.
+- `[open]`, lower priority: a sign-in path for clients that can't receive a browser redirect (plain SSH, CI). Accepting a raw GitHub token is outside the MCP auth spec; the usual answer is a key minted on our site after GitHub sign-in. Build only if someone hits it.
 
 The web app shows a few pre-built niches from cache without sign-in. Searching needs GitHub sign-in, so each search uses the visitor's own rate limits. `[settled]` 2026-11-30
 
