@@ -237,8 +237,14 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
 .chartbox{position:relative;margin:0}
 .info{position:relative;display:inline-block;margin-left:6px;vertical-align:middle}
 .info-i{width:20px;height:20px;border-radius:50%;border:2px solid var(--ink);background:#fff;color:var(--ink);font:900 12px/1 var(--text);cursor:help;padding:0;display:inline-grid;place-items:center;text-transform:none}
-.info-box{display:none;position:absolute;left:-8px;top:calc(100% + 8px);z-index:20;width:min(300px,80vw);padding:10px 12px;font-weight:700;font-size:13.5px;line-height:1.4;letter-spacing:0;text-transform:none;color:var(--ink);background:#fff}
+.info-box{display:none;position:absolute;left:-8px;top:calc(100% + 8px);z-index:20;width:min(360px,84vw);padding:10px 12px;font-weight:700;font-size:13.5px;line-height:1.4;letter-spacing:0;text-transform:none;color:var(--ink);background:#fff}
 .info:hover .info-box,.info:focus-within .info-box{display:block}
+.info-box .lead{display:block;margin-bottom:8px}
+.info-box mark{background:#FFE27A;padding:0 3px;border-radius:3px}
+.info-box dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:baseline}
+.info-box dt{font-weight:900;white-space:nowrap}
+.info-box dd{margin:0;color:var(--ink2)}
+.info-box b{color:var(--ink);font-weight:900}
 .charttitle{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;align-items:baseline;padding:0 2px 6px}
 .charttitle b{font-weight:900;font-size:16px}
 .charttitle span{font-weight:800;font-size:13.5px;color:var(--ink2)}
@@ -697,10 +703,23 @@ function rowHTML(x, i) {
   </li>`;
 }
 
+const helpList = (lead, items) => `${lead ? `<span class="lead">${lead}</span>` : ""}<dl>${items.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
 const CONTROL_HELP = {
-  period: "Orders projects by how many GitHub stars they gained in this window. 7 days catches this week's spikes; 90 days shows steadier growth. The yellow band on the charts marks the same window.",
-  scale: "Each its own scale: every panel fits its own numbers, so you see each project's shape. Same scale: every panel shares one scale, so you can compare sizes. One chart, log: all projects on one chart, where a project 10× bigger sits a fixed step higher.",
-  cls: "New: projects created in the last year. Established: projects older than a year. All: both.",
+  period: helpList("Ranks projects by <b>stars gained</b> in this window. The <mark>yellow band</mark> on the charts marks it.", [
+    ["7 days", "This week's spikes"],
+    ["30 days", "The last month"],
+    ["90 days", "Steadier, longer growth"],
+  ]),
+  scale: helpList("", [
+    ["Each its own scale", "Each panel fits its own numbers. Best for <b>shape</b>."],
+    ["Same scale", "Every panel on one scale. Best for <b>size</b>."],
+    ["One chart, log", "All projects together. Each line up is <b>10×</b> more."],
+  ]),
+  cls: helpList("", [
+    ["All", "Every project"],
+    ["New", "Created in the last year"],
+    ["Established", "Older than a year"],
+  ]),
 };
 function ctrlHTML() {
   const seg = (label, key, opts) => `<fieldset class="seg"><legend>${label}<span class="info"><button type="button" class="info-i" aria-label="What ${label.toLowerCase()} means" aria-describedby="info-${key}">i</button><span class="info-box l2" role="tooltip" id="info-${key}">${CONTROL_HELP[key]}</span></span></legend><div class="opts seg-frame">${opts.map(([v, t]) => `<button type="button" data-set="${key}" data-val="${v}" aria-pressed="${String(state[key]) === String(v)}">${t}</button>`).join("")}</div></fieldset>`;
