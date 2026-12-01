@@ -191,19 +191,34 @@ function momentum(repo: FullRepo, growth: Growth, contributors: number, today: D
 
 const QUALIFIERS = new Set(["a", "an", "the", "for", "best", "good", "top", "local", "private", "offline", "free", "open", "source", "app", "apps", "tool", "tools", "library", "libraries", "self", "hosted", "selfhosted", "alternative", "alternatives"]);
 
+const SPELLED_OUT: Record<string, string> = {
+  db: "database",
+  dbs: "databases",
+  k8s: "kubernetes",
+  auth: "authentication",
+  js: "javascript",
+  ts: "typescript",
+  ml: "machine learning",
+  stt: "speech to text",
+  tts: "text to speech",
+  i18n: "internationalization",
+  ocr: "optical character recognition",
+};
+
 /**
  * One plain-language search becomes the phrasings GitHub search needs. GitHub matches every word, so
- * "local speech to text" misses most speech-to-text apps: we also search the core phrase without
- * qualifier words, its hyphenated form and its topic.
+ * "local speech to text" misses most speech-to-text apps and "vector db" misses every project that
+ * says "vector database": we also search the core phrase without qualifier words, with abbreviations
+ * spelled out, its hyphenated form and its topics.
  */
 export function expandQuery(text: string): string[] {
-  const typed = text.trim().replace(/\s+/g, " ");
+  const typed = text.trim().replace(/\s+/g, " ").toLowerCase();
   if (typed.startsWith("topic:")) return [typed];
-  const words = typed.toLowerCase().split(" ");
-  const core = words.filter((w) => !QUALIFIERS.has(w)).join(" ") || typed.toLowerCase();
-  const slug = core.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const variants = [typed, core, core.includes(" ") ? slug : "", slug ? `topic:${slug}` : ""];
-  return [...new Set(variants.filter(Boolean).map((v) => v.toLowerCase()))].slice(0, 5);
+  const core = typed.split(" ").filter((w) => !QUALIFIERS.has(w)).join(" ") || typed;
+  const spelled = core.split(" ").map((w) => SPELLED_OUT[w] ?? w).join(" ");
+  const slug = (phrase: string) => phrase.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const variants = [typed, core, spelled, `topic:${slug(spelled)}`, spelled.includes(" ") ? slug(spelled) : "", `topic:${slug(core)}`];
+  return [...new Set(variants.filter((v) => v && v !== "topic:"))].slice(0, 5);
 }
 
 type Band = { stage: "new" | "established"; createdQualifier: string; requirePush: boolean };

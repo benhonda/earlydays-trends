@@ -266,6 +266,18 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
 .mp svg{display:block;width:100%;height:116px;border-bottom:3px solid var(--ink)}
 .mpf{display:flex;justify-content:space-between;gap:6px;font-size:12px;font-weight:800;color:var(--ink2);margin-top:3px}
 .mpv{color:var(--ink);font-weight:800}
+.mpv b{font-weight:900}
+.mpd{margin:0 0 6px;font-size:13px;font-weight:700;line-height:1.3;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
+.trend{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:4px 0 22px}
+.tcard{padding:12px 14px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tcard .tl{font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.tcard h4{margin:0;font-family:var(--display);font-weight:var(--dw);font-size:22px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcard h4 a{color:inherit;text-decoration:none}
+.tcard h4 a:hover{text-decoration:underline}
+.tcard .tn{font-weight:900;font-size:16px}
+.tcard .tn b{color:var(--red2);font-size:19px}
+.tcard .td{margin:0;font-size:13.5px;font-weight:700;line-height:1.35;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.trendh{margin:18px 0 10px;font-family:var(--display);font-weight:var(--dw);font-size:24px}
 .legend{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;padding:0;list-style:none}
 .legend button{padding:4px 12px 4px 8px}
 .legend button i{width:22px;height:8px;border-radius:4px;background:var(--c);border:2px solid var(--ink);box-sizing:content-box}
@@ -588,6 +600,11 @@ const fmt = n => n.toLocaleString("en-US");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const weekly = r => Array.from({ length: WEEKS }, (_, k) => sumRange(r.daily, W0 + 7 * k, W0 + 7 * k + 7));
 const short = name => name.split("/")[1];
+const firstMonth = p => MONTHS[dayDate(p, W0).getUTCMonth()];
+const lastMonth = p => MONTHS[dayDate(p, 179).getUTCMonth()];
+const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const windowX = (n, width) => Math.max(0, (180 - n - W0) / 7 / (WEEKS - 1) * width);
+const looksBought = (r, n) => twoDayShare(r, n) >= 0.6;
 
 const state = { query: "", result: null, prog: null, error: null, route: "home", tab: "speech", period: 30, scale: "own", cls: "all", hidden: new Set(), hot: null, signedIn: false, flow: false, tip: false, ex: 0 };
 
@@ -642,7 +659,7 @@ function rowHTML(x, i) {
       <p class="d">${esc(r.description || "")}</p>
     </div>
     <div class="gain"><span class="n">+${fmt(g.now)}</span><span class="u">stars in the last ${n} days</span><p class="vs">${compareText(g, n)}</p></div>
-    <div class="sp">${sparkSVG(r, color)}<span>Per week since June</span></div>
+    <div class="sp">${sparkSVG(r, color)}<span>Per week since ${MONTH_NAMES[dayDate(state.route === "home" ? PRESETS[state.tab] : state.result, W0).getUTCMonth()]}</span></div>
     <dl class="stats l2">
       <div class="l3"><dt>Total stars</dt><dd>${fmt(r.stars)}</dd></div>
       <div class="l3"><dt>Forks</dt><dd>${fmt(r.forks)}</dd></div>
@@ -664,6 +681,29 @@ function ctrlHTML() {
   </div>`;
 }
 
+function trendHTML(rows, n) {
+  const clean = rows.filter(x => !looksBought(x.r, n) && x.g.now > 0);
+  if (!clean.length) return "";
+  const used = new Set();
+  const pick = (label, x, line) => { if (!x || used.has(x.r.name)) return ""; used.add(x.r.name); return `<div class="tcard l2" style="--c:${x.color}">
+      <span class="tl">${label}</span>
+      <h4><a href="${esc(x.r.url)}">${esc(short(x.r.name))}</a></h4>
+      <span class="tn">${line}</span>
+      <p class="td">${esc(x.r.description || "")}</p>
+    </div>`; };
+  const most = clean[0];
+  const floor = Math.max(30, most.g.now * 0.1);
+  const fastest = clean.filter(x => x.g.prev > 0 && x.g.now >= floor).sort((a, b) => b.g.now / b.g.prev - a.g.now / a.g.prev)[0];
+  const ratio = x => x.g.now / x.g.prev;
+  const newest = clean.find(x => x.isNew && x !== most && x !== fastest);
+  const cards = [
+    pick("Most new stars", most, `<b>+${fmt(most.g.now)}</b> in ${n} days`),
+    fastest && ratio(fastest) >= 1.2 ? pick("Growing fastest", fastest, `<b>${ratio(fastest) >= 10 ? Math.round(ratio(fastest)) : ratio(fastest).toFixed(1)}×</b> the ${n} days before`) : "",
+    newest ? pick("Newest to watch", newest, `<b>+${fmt(newest.g.now)}</b> in ${n} days, created ${MONTHS[new Date(newest.r.createdAt).getUTCMonth()]} ${new Date(newest.r.createdAt).getUTCFullYear()}`) : "",
+  ].join("");
+  return `<h4 class="trendh">Trending in the last ${n} days</h4><div class="trend">${cards}</div>`;
+}
+
 function boardHTML(p, opts) {
   const rows = rowsFor(p);
   const n = state.period;
@@ -679,9 +719,10 @@ function boardHTML(p, opts) {
       </div>
     </div>
     ${ctrlHTML()}
+    ${trendHTML(rows, n)}
     ${hiddenCount ? `<p class="hidden-note">${hiddenCount} hidden from this search. <button type="button" class="btn btn-quiet btn-sm" id="unhide">Show all again</button></p>` : ""}
     <figure class="chartbox" style="margin:0">
-      <div class="charttitle"><b>Stars gained per week, last 6 months · updated daily</b><span>${scaleNote}</span></div>
+      <div class="charttitle"><b>Stars gained per week since ${MONTH_NAMES[dayDate(p, W0).getUTCMonth()]}. Yellow: the last ${n} days, which set the ranking.</b><span>${scaleNote}</span></div>
       <div class="plot" id="plot" tabindex="0" role="img" aria-label="Line chart of stars gained per week for ${rows.length} projects. ${esc(summary)}. Use left and right arrow keys to read each week."></div>
       <ul class="legend" aria-label="Chart legend"${state.scale === "log" ? "" : " hidden"}>${rows.map(x => `<li><button type="button" class="btn btn-quiet btn-sm" data-hot="${esc(x.r.name)}" style="--c:${x.color}"><i></i>${esc(short(x.r.name))}</button></li>`).join("")}</ul>
     </figure>
@@ -759,17 +800,21 @@ function drawMultiples(p, el, series) {
     const mx = same ? shared : Math.max(1, ...s.w);
     const pts = s.w.map((v, k) => [k / (WEEKS - 1) * VW, VH - 4 - v / mx * (VH - 10)]);
     const d = pts.map((q, k) => (k ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join("");
-    const peak = Math.max(...s.w);
+    const rest = `<b>+${fmt(s.x.g.now)}</b> in ${state.period} days`;
+    const wx = windowX(state.period, VW);
     return `<div class="mp ser l2" data-name="${esc(s.x.r.name)}" style="--c:${s.x.color}">
       <div class="mph"><span class="mpr">${i + 1}</span><span class="mpn">${esc(short(s.x.r.name))}</span><span class="shape sm l3 k-${s.x.shape.key}">${SHAPE_ICON[s.x.shape.key]}${esc(s.x.shape.text)}</span></div>
+      <p class="mpd" title="${esc(s.x.r.description || "")}">${esc(s.x.r.description || "No description on GitHub.")}</p>
       <svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="${wx}" y="0" width="${VW - wx}" height="${VH}" fill="#FFD23F" fill-opacity=".45"/>
+        <line x1="${wx}" x2="${wx}" y1="0" y2="${VH}" stroke="${INK}" stroke-width="1.5" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
         ${monthTicks.map(x => `<line x1="${x}" x2="${x}" y1="0" y2="${VH}" stroke="${INK}" stroke-opacity=".12" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`).join("")}
         <path d="${d}L${VW} ${VH}L0 ${VH}Z" fill="${s.x.color}" fill-opacity=".28"/>
         <path d="${d}" fill="none" stroke="${INK}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
         <path d="${d}" fill="none" stroke="${s.x.color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
         <line class="cur" x1="0" x2="0" y1="0" y2="${VH}" stroke="${INK}" stroke-width="2.5" stroke-dasharray="3 4" vector-effect="non-scaling-stroke" visibility="hidden"/>
       </svg>
-      <div class="mpf"><span>Jun</span><span class="mpv" data-peak="${peak}">best week ${fmt(peak)}</span><span>Nov</span></div>
+      <div class="mpf"><span>${firstMonth(p)}</span><span class="mpv" data-rest="${esc(rest)}">${rest}</span><span>${lastMonth(p)}</span></div>
     </div>`;
   }).join("")}</div>`;
   el.classList.remove("l2"); chartCtx = { mode: "mult", p, series, k: null, VW };
@@ -813,7 +858,7 @@ function hideWeek() {
   const tip = document.getElementById("tip"), cross = document.getElementById("cross");
   if (tip) tip.hidden = true; if (cross) cross.setAttribute("visibility", "hidden");
   document.querySelectorAll("#plot .dot, #plot .cur").forEach(d => d.setAttribute("visibility", "hidden"));
-  document.querySelectorAll("#plot .mpv").forEach(v => { v.textContent = "best week " + fmt(Number(v.dataset.peak)); });
+  document.querySelectorAll("#plot .mpv").forEach(v => { v.innerHTML = v.dataset.rest; });
   const ro = document.getElementById("readout"); if (ro) ro.textContent = "Point at or tap a panel, or focus here and use the arrow keys, to read any week.";
   if (chartCtx) chartCtx.k = null;
 }
