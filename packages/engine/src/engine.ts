@@ -43,7 +43,11 @@ export type RepoMomentum = {
   watchers: number;
   contributors: number;
   openIssuesAndPrs: number;
+  daily?: number[];
 };
+
+export type Progress = { step: "search" | "history" | "backing"; done: number; total: number };
+export type RunOptions = { dailyDays?: number; onProgress?: (p: Progress) => void };
 
 type PeriodRange = { from: string; to: string; days: number };
 
@@ -54,29 +58,43 @@ const PRECUT_BY_VELOCITY = 120;
 const PRECUT_BY_TOTAL = 30;
 const NOT_MEASURABLE = new Set([404, 409, 451]);
 
-export async function findRising(github: GitHub, rawInput: unknown, now = new Date()) {
+export async function findRising(github: GitHub, rawInput: unknown, now = new Date(), opts: RunOptions = {}) {
   const input = FindRisingInput.parse(rawInput);
   const clock = clockFor(now, PERIOD_DAYS[input.period]);
+  const report = progress(opts);
 
   const queries = buildQueries(input, clock.today);
-  const pages = await mapLimit(queries, 4, (q) => github.searchRepos(q));
+  const pages = await mapLimit(queries, 4, (q) => github.searchRepos(q), report("search", queries.length));
   const unique = new Map<string, Repo>();
   for (const page of pages) for (const r of page.items) if (!r.fork && !r.archived) unique.set(r.full_name, r);
 
   const candidates = precut([...unique.values()], clock.today);
   const skipped: string[] = [];
   const scored = (
-    await mapLimit(candidates, 10, async (repo) => {
-      const growth = await measurable(skipped, repo.full_name, async () => measure(await github.starHistory(repo.full_name), clock));
-      return growth && { name: repo.full_name, growth };
-    })
+    await mapLimit(
+      candidates,
+      10,
+      async (repo) => {
+        const measured = await measurable(skipped, repo.full_name, async () => {
+          const weeks = await github.starHistory(repo.full_name);
+          return { growth: measure(weeks, clock), daily: opts.dailyDays ? dailySeries(weeks, clock, opts.dailyDays) : undefined };
+        });
+        return measured && { name: repo.full_name, ...measured };
+      },
+      report("history", candidates.length),
+    )
   ).filter((s) => s !== null);
 
   const top = scored.sort((a, b) => b.growth.gained - a.growth.gained).slice(0, input.limit);
-  const results = await mapLimit(top, 5, async ({ name, growth }) => {
-    const [repo, contributors] = await Promise.all([github.repo(name), github.contributors(name)]);
-    return momentum(repo, growth, contributors, clock.today);
-  });
+  const results = await mapLimit(
+    top,
+    5,
+    async ({ name, growth, daily }) => {
+      const [repo, contributors] = await Promise.all([github.repo(name), github.contributors(name)]);
+      return momentum(repo, growth, contributors, clock.today, daily);
+    },
+    report("backing", top.length),
+  );
 
   return {
     period: clock.range,
@@ -88,19 +106,25 @@ export async function findRising(github: GitHub, rawInput: unknown, now = new Da
   };
 }
 
-export async function measureRepos(github: GitHub, rawInput: unknown, now = new Date()) {
+export async function measureRepos(github: GitHub, rawInput: unknown, now = new Date(), opts: RunOptions = {}) {
   const input = MeasureReposInput.parse(rawInput);
   const clock = clockFor(now, PERIOD_DAYS[input.period]);
   const notFound: string[] = [];
-  const measured = await mapLimit([...new Set(input.repos)], 5, (name) =>
-    measurable(notFound, name, async () => {
-      const [repo, history, contributors] = await Promise.all([
-        github.repo(name),
-        github.starHistory(name),
-        github.contributors(name),
-      ]);
-      return momentum(repo, measure(history, clock), contributors, clock.today);
-    }),
+  const names = [...new Set(input.repos)];
+  const measured = await mapLimit(
+    names,
+    5,
+    (name) =>
+      measurable(notFound, name, async () => {
+        const [repo, history, contributors] = await Promise.all([
+          github.repo(name),
+          github.starHistory(name),
+          github.contributors(name),
+        ]);
+        const daily = opts.dailyDays ? dailySeries(history, clock, opts.dailyDays) : undefined;
+        return momentum(repo, measure(history, clock), contributors, clock.today, daily);
+      }),
+    progress(opts)("history", names.length),
   );
   const results = measured.filter((m) => m !== null).sort((a, b) => b.gained - a.gained);
   return { period: clock.range, notFound, results };
@@ -143,7 +167,7 @@ async function measurable<T>(misses: string[], name: string, fn: () => Promise<T
 
 type Growth = ReturnType<typeof measure>;
 
-function momentum(repo: FullRepo, growth: Growth, contributors: number, today: Date): RepoMomentum {
+function momentum(repo: FullRepo, growth: Growth, contributors: number, today: Date, daily?: number[]): RepoMomentum {
   return {
     name: repo.full_name,
     url: repo.html_url,
@@ -161,7 +185,16 @@ function momentum(repo: FullRepo, growth: Growth, contributors: number, today: D
     watchers: repo.subscribers_count,
     contributors,
     openIssuesAndPrs: repo.open_issues_count,
+    ...(daily ? { daily } : {}),
   };
+}
+
+/** One plain-language search becomes the phrasings GitHub search needs: as typed, hyphenated, and as a topic. */
+export function expandQuery(text: string): string[] {
+  const typed = text.trim().replace(/\s+/g, " ");
+  const slug = typed.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const variants = [typed, typed.includes(" ") ? slug : "", slug && !typed.startsWith("topic:") ? `topic:${slug}` : ""];
+  return [...new Set(variants.filter(Boolean))];
 }
 
 type Band = { stage: "new" | "established"; createdQualifier: string; requirePush: boolean };
@@ -227,11 +260,27 @@ function measure(weeks: StarWeek[], clock: Clock) {
   return { gained, gainedPrevious: sum(previous), peakTwoDayShare: gained ? round2(peakTwo / gained) : 0 };
 }
 
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+function dailySeries(weeks: StarWeek[], clock: Clock, days: number): number[] {
+  const byDay = dailyStars(weeks);
+  return Array.from({ length: days }, (_, i) => byDay.get(clock.todayStart - (days - i) * DAY_MS) ?? 0);
+}
+
+function progress(opts: RunOptions) {
+  return (step: Progress["step"], total: number) => {
+    let done = 0;
+    opts.onProgress?.({ step, done, total });
+    return () => opts.onProgress?.({ step, done: ++done, total });
+  };
+}
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>, onDone?: () => void): Promise<R[]> {
   const out = new Array<R>(items.length);
   const queue = items.entries();
   const worker = async () => {
-    for (const [i, item] of queue) out[i] = await fn(item);
+    for (const [i, item] of queue) {
+      out[i] = await fn(item);
+      onDone?.();
+    }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return out;
