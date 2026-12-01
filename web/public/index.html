@@ -1027,7 +1027,8 @@ const ICONS = {
 const URL_ = "https://mcp.earlydays.dev/mcp";
 const MARKETPLACE = "benhonda/earlydays-trends";
 const SIGNIN = { title: "Sign in with GitHub once", text: "Your app opens GitHub the first time it connects. No permissions requested, and nothing you ask is stored." };
-const ASK = { title: "Ask the way you already do", text: "Your agent checks earlydays when a question is about tools or libraries." };
+const ASK = { title: "Ask the way you already do", text: "Claude checks earlydays whenever you're looking for an app, tool or library. No need to mention it." };
+const RULE = where => ({ title: "Tell it when to use earlydays", text: `Add this line to ${where} once, so it checks earlydays without being asked:`, code: "When I'm looking for an app, tool or library, check earlydays-trends first." });
 const CLIENTS = [
   { key: "claude-code", label: "Claude Code", icon: "claude", steps: [
     { title: "Paste this into Claude Code", code: `/plugin install earlydays --marketplace ${MARKETPLACE}` },
@@ -1040,16 +1041,16 @@ const CLIENTS = [
   { key: "codex", label: "Codex", icon: "terminal", steps: [
     { title: "Run one command", code: `codex mcp add earlydays-trends --url ${URL_}`, prompt: true },
     { title: SIGNIN.title, code: "codex mcp login earlydays-trends", prompt: true },
-    ASK] },
+    RULE("~/.codex/AGENTS.md")] },
   { key: "cursor", label: "Cursor", icon: "cursor", steps: [
     { title: "Add it to ~/.cursor/mcp.json", code: `{\n  "mcpServers": {\n    "earlydays-trends": {\n      "url": "${URL_}"\n    }\n  }\n}` },
-    SIGNIN, ASK] },
+    SIGNIN, RULE("Cursor Settings → Rules")] },
   { key: "vscode", label: "VS Code", icon: "code", steps: [
     { title: "Add a server", text: "In Copilot Chat, run Chat: Open Customizations from the Command Palette, pick MCP Servers → Add Server, paste the server URL below and choose Global." },
-    SIGNIN, ASK] },
+    SIGNIN, RULE("your Copilot instructions file")] },
   { key: "other", label: "Another app", icon: "plug", steps: [
     { title: "Add a remote server", text: "In your app's MCP settings, add a remote (HTTP) server with the URL below." },
-    SIGNIN, ASK] },
+    SIGNIN, RULE("your agent's rules or instructions")] },
 ];
 function showClient(key) {
   const c = CLIENTS.find(x => x.key === key);
