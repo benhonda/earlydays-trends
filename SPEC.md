@@ -83,7 +83,7 @@ Bun workspace, one folder per deployable. `[settled]` 2026-11-30
 |---|---|
 | `packages/engine/` | Ranking engine + GitHub client, shared by every surface. `task scout` runs it from the command line. |
 | `mcp/` | Cloudflare Worker: the MCP endpoint and its GitHub sign-in. |
-| `web/` | Step 3. `[open]` Hosting not chosen. Vercel would need its own GitHub OAuth App and its own cache (Workers KV is Cloudflare-only). |
+| `web/` | Step 3: the website, served by the same Cloudflare Worker at `earlydays.dev`, sharing its KV cache. `[settled]` 2026-12-01 |
 
 The MCP Worker uses `@cloudflare/workers-oauth-provider` with GitHub as the upstream sign-in. `[settled]` 2026-11-30. Checked that day:
 - **Needs Workers Paid ($5/month).** The free plan allows 50 outbound calls per request; `find_rising` makes ~210. Paid allows 10,000.
