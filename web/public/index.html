@@ -1054,8 +1054,8 @@ function savedHTML(p) {
     ${stale ? `<button class="btn btn-quiet btn-sm" type="button" id="rerun">Measure again today</button>` : ""}
     <span id="shared" role="status"></span></p>`;
 }
-async function openSaved(slug) {
-  const res = await fetch(`/api/s/${slug}`).catch(() => null);
+async function openSaved(slug, pending) {
+  const res = await (pending ?? fetch(`/api/s/${slug}`).catch(() => null));
   if (res?.ok) return showSaved(await res.json(), false);
   const q = slug.replace(/-/g, " ");
   history.replaceState(null, "", "/#rising"); shownPath = "/";
@@ -1325,7 +1325,13 @@ addEventListener("popstate", () => {
   if (slug) openSaved(slug); else route();
 });
 async function boot() {
-  main.innerHTML = `<p class="empty">Loading today's numbers…</p>`;
+  const savedSlug = location.pathname.match(/^\/s\/([a-z0-9-]{1,80})$/)?.[1];
+  const savedFetch = savedSlug ? fetch(`/api/s/${savedSlug}`).catch(() => null) : null;
+  if (savedSlug) {
+    document.getElementById("sky").classList.add("compact");
+    document.getElementById("rising-h").textContent = "Search results";
+  }
+  main.innerHTML = `<p class="empty">${savedSlug ? "Loading this search…" : "Loading today's numbers…"}</p>`;
   try {
     const [data, me] = await Promise.all([
       fetch("/api/presets").then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
@@ -1338,8 +1344,7 @@ async function boot() {
     return;
   }
   playExample(0, !reduceMotion());
-  const savedSlug = location.pathname.match(/^\/s\/([a-z0-9-]{1,80})$/)?.[1];
-  if (savedSlug) return openSaved(savedSlug);
+  if (savedSlug) return openSaved(savedSlug, savedFetch);
   const q = new URLSearchParams(location.search).get("q");
   if (q) {
     history.replaceState(null, "", location.pathname + "#rising");
