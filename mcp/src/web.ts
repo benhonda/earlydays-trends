@@ -9,6 +9,9 @@ const SESSION_COOKIE = "ed_session";
 const SESSION_TTL = 30 * 86400;
 const LOGIN_TTL = 600;
 const SNAPSHOT_KEY = "presets:snapshot";
+const SEARCH_PREFIX = "search:";
+const SEARCH_TTL = 90 * 86400;
+const NOINDEX = { "X-Robots-Tag": "noindex" };
 
 const Session = z.object({ githubToken: z.string().min(1), login: z.string() });
 const Login = z.object({ verifier: z.string(), next: z.string() });
@@ -38,7 +41,24 @@ export async function handleWeb(req: Request, env: Env, ctx: ExecutionContext): 
     case "POST /auth/logout":
       return logout(req, env);
   }
+  const saved = url.pathname.match(/^\/api\/s\/([a-z0-9-]{1,80})$/);
+  if (req.method === "GET" && saved) {
+    const result = await env.CACHE_KV.get(`${SEARCH_PREFIX}${saved[1]}`);
+    return result
+      ? new Response(result, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...NOINDEX } })
+      : json({ error: "not saved yet" }, 404);
+  }
+  if (req.method === "GET" && /^\/s\/[a-z0-9-]{1,80}$/.test(url.pathname)) {
+    const page = await env.ASSETS.fetch(new Request(new URL("/", url), req));
+    const headers = new Headers(page.headers);
+    headers.set("X-Robots-Tag", NOINDEX["X-Robots-Tag"]);
+    return new Response(page.body, { status: page.status, headers });
+  }
   return env.ASSETS.fetch(req);
+}
+
+export function searchSlug(query: string): string {
+  return query.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 }
 
 export async function refreshPresets(env: Env): Promise<void> {
@@ -80,7 +100,10 @@ async function search(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     try {
       const onProgress = (p: Progress) => void send({ type: "progress", ...p });
       const result = await findRising(github, { queries, period: "month", limit: 20 }, new Date(), { dailyDays: DAILY_DAYS, onProgress });
-      await send({ type: "result", query: body.data.q, queries, ...result });
+      const slug = searchSlug(body.data.q);
+      const saved = { type: "result", query: body.data.q, slug, measuredAt: new Date().toISOString(), queries, ...result };
+      if (slug) await env.CACHE_KV.put(`${SEARCH_PREFIX}${slug}`, JSON.stringify(saved), { expirationTtl: SEARCH_TTL });
+      await send(saved);
     } catch (error) {
       console.log(`[search] FAILED github:${session.login} ${error instanceof Error ? error.message : String(error)}`);
       await send({ type: "error", message: error instanceof Error ? error.message : "Search failed." });

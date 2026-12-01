@@ -225,6 +225,7 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
 .bhead{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:flex-end;justify-content:space-between}
 .bhead h3{margin:0;font-family:var(--display);font-weight:var(--dw);font-size:clamp(26px,2.8vw,38px);line-height:1.05}
 .bhead .blurb{margin:4px 0 0;font-weight:800;font-size:16px;max-width:60ch}
+.saved{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0 0;font-weight:800;font-size:14.5px}
 .bhead .note{margin:8px 0 0;font-weight:800;font-size:14.5px;max-width:70ch;display:flex;gap:8px;align-items:flex-start}
 .bhead .note svg{flex:none;width:22px;height:22px;margin-top:1px}
 .ctrls{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end;margin:18px 0 16px}
@@ -739,7 +740,9 @@ function drawChart(p) {
   const rows = rowsFor(p);
   const Wd = el.clientWidth, phone = Wd < 560;
   const H = phone ? 280 : 400;
-  const m = { l: phone ? 40 : 56, r: phone ? 10 : 150, t: 14, b: 30 };
+  const LABEL_GAP = 19;
+  const endLabels = !phone && rows.length * LABEL_GAP <= H - 44;
+  const m = { l: phone ? 40 : 56, r: endLabels ? 170 : phone ? 10 : 24, t: 14, b: 30 };
   const iw = Wd - m.l - m.r, ih = H - m.t - m.b;
   const series = rows.map(x => ({ x, w: weekly(x.r) }));
   const scale = state.scale;
@@ -753,6 +756,8 @@ function drawChart(p) {
   const X = k => m.l + k * iw / (WEEKS - 1);
   const Y = v => m.t + ih - yv(v) * ih;
   let out = `<svg class="ov" width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" aria-hidden="true">`;
+  const wx = m.l + windowX(state.period, iw);
+  out += `<rect x="${wx}" y="${m.t}" width="${m.l + iw - wx}" height="${ih}" fill="#FFD23F" fill-opacity=".45"/><line x1="${wx}" x2="${wx}" y1="${m.t}" y2="${m.t + ih}" stroke="${INK}" stroke-width="1.5" stroke-dasharray="3 3"/>`;
   ticks.forEach(([t, lab]) => {
     const y = Y(t);
     out += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y}" y2="${y}" stroke="${INK}" stroke-opacity="${t === 0 ? .9 : .16}" stroke-width="${t === 0 ? 3 : 1.5}" ${t === 0 ? "" : 'stroke-dasharray="4 5"'}/>`;
@@ -772,15 +777,15 @@ function drawChart(p) {
     const lx = X(WEEKS - 1), ly = Y(s.v[WEEKS - 1]);
     out += `<g class="ser" data-name="${esc(s.x.r.name)}"><path d="${d}" fill="none" stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${s.x.color}" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${lx}" cy="${ly}" r="6" fill="${s.x.color}" stroke="${INK}" stroke-width="3"/><circle class="dot" r="6.5" fill="${s.x.color}" stroke="${INK}" stroke-width="3" visibility="hidden"/></g>`;
   });
-  if (!phone) {
+  if (endLabels) {
     const labs = series.map(s => ({ s, y: Y(s.v[WEEKS - 1]) })).sort((a, b) => a.y - b.y);
-    const gap = 19;
-    for (let i = 1; i < labs.length; i++) labs[i].y = Math.max(labs[i].y, labs[i - 1].y + gap);
+    for (let i = 1; i < labs.length; i++) labs[i].y = Math.max(labs[i].y, labs[i - 1].y + LABEL_GAP);
     const over = labs.length ? labs[labs.length - 1].y - (m.t + ih + 4) : 0;
-    if (over > 0) { labs.forEach(l => l.y -= over); for (let i = labs.length - 2; i >= 0; i--) labs[i].y = Math.min(labs[i].y, labs[i + 1].y - gap); }
+    if (over > 0) { labs.forEach(l => l.y -= over); for (let i = labs.length - 2; i >= 0; i--) labs[i].y = Math.min(labs[i].y, labs[i + 1].y - LABEL_GAP); }
+    const clip = name => name.length > 16 ? name.slice(0, 15) + "…" : name;
     labs.forEach(l => {
       const x0 = X(WEEKS - 1) + 10, ty = Y(l.s.v[WEEKS - 1]);
-      out += `<g class="ser" data-name="${esc(l.s.x.r.name)}"><path d="M${x0} ${ty}L${x0 + 12} ${l.y}h6" fill="none" stroke="${INK}" stroke-width="1.5" stroke-opacity=".5"/><rect x="${x0 + 20}" y="${l.y - 6}" width="10" height="10" rx="3" fill="${l.s.x.color}" stroke="${INK}" stroke-width="2"/><text class="lbl" x="${x0 + 36}" y="${l.y + 4}">${esc(short(l.s.x.r.name))}</text></g>`;
+      out += `<g class="ser" data-name="${esc(l.s.x.r.name)}"><path d="M${x0} ${ty}L${x0 + 12} ${l.y}h6" fill="none" stroke="${INK}" stroke-width="1.5" stroke-opacity=".5"/><rect x="${x0 + 20}" y="${l.y - 6}" width="10" height="10" rx="3" fill="${l.s.x.color}" stroke="${INK}" stroke-width="2"/><text class="lbl" x="${x0 + 36}" y="${l.y + 4}">${esc(clip(short(l.s.x.r.name)))}</text></g>`;
     });
   }
   out += `<rect id="hit" x="${m.l - 10}" y="0" width="${iw + 20}" height="${H}" fill="transparent"/></svg><div class="tip l2" id="tip" hidden></div>`;
@@ -891,7 +896,7 @@ function renderResults() {
     <section class="board l1" aria-labelledby="board-h">${boardHTML(p, {
       title: p.title,
       blurb: p.blurb,
-      note: `<p class="note"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="#FFD23F" stroke="#1B1A33" stroke-width="2.6"/><path d="M11 6v6" stroke="#1B1A33" stroke-width="2.8" stroke-linecap="round"/><circle cx="11" cy="15.6" r="1.6" fill="#1B1A33"/></svg><span>Search matches words, not meaning, so a project can slip in that doesn't belong. Use the &times; on its row to hide it, and the chart drops its line.</span></p>`
+      note: (p.measuredAt ? savedHTML(p) : "") + `<p class="note"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="#FFD23F" stroke="#1B1A33" stroke-width="2.6"/><path d="M11 6v6" stroke="#1B1A33" stroke-width="2.8" stroke-linecap="round"/><circle cx="11" cy="15.6" r="1.6" fill="#1B1A33"/></svg><span>Search matches words, not meaning, so a project can slip in that doesn't belong. Use the &times; on its row to hide it, and the chart drops its line.</span></p>`
     })}</section>`;
   drawChart(p);
 }
@@ -979,9 +984,36 @@ function onSearchEvent(ev) {
     if (ev.found !== undefined) state.prog.found = ev.found;
     paintSteps();
   } else if (ev.type === "result") {
-    state.result = toPreset(`&ldquo;${esc(ev.query)}&rdquo;`, `${ev.results.length} projects, read from ${fmt(ev.candidatesFound)} GitHub matches.`, ev.period, ev.results, 180);
-    go("results");
+    showSaved(ev, true);
   } else if (ev.type === "error") showSearchError(ev.message);
+}
+function showSaved(saved, isNew) {
+  state.query = saved.query;
+  state.result = { ...toPreset(`&ldquo;${esc(saved.query)}&rdquo;`, `${saved.results.length} projects, read from ${fmt(saved.candidatesFound)} GitHub matches.`, saved.period, saved.results, 180), slug: saved.slug, measuredAt: saved.measuredAt };
+  document.getElementById("q").value = saved.query;
+  const path = `/s/${saved.slug}#results`;
+  if (isNew) history.pushState(null, "", path); else history.replaceState(null, "", path); shownPath = location.pathname;
+  route();
+}
+function savedHTML(p) {
+  const at = new Date(p.measuredAt);
+  const today = new Date(TODAY);
+  const stale = at.getUTCFullYear() !== today.getUTCFullYear() || at.getUTCMonth() !== today.getUTCMonth() || at.getUTCDate() !== today.getUTCDate();
+  return `<p class="saved"><span>Measured ${MONTHS[at.getUTCMonth()]} ${at.getUTCDate()}.</span>
+    <button class="btn btn-secondary btn-sm" type="button" id="share">Copy link</button>
+    ${stale ? `<button class="btn btn-quiet btn-sm" type="button" id="rerun">Measure again today</button>` : ""}
+    <span id="shared" role="status"></span></p>`;
+}
+async function openSaved(slug) {
+  const res = await fetch(`/api/s/${slug}`).catch(() => null);
+  if (res?.ok) return showSaved(await res.json(), false);
+  const q = slug.replace(/-/g, " ");
+  history.replaceState(null, "", "/#rising"); shownPath = "/";
+  document.getElementById("q").value = q;
+  state.query = q;
+  if (state.signedIn) return runSearch(q);
+  route();
+  showChoose(q);
 }
 
 function go(hash) { if (location.hash !== "#" + hash) location.hash = hash; else route(); }
@@ -992,6 +1024,7 @@ function route() {
   else if ((h === "loading" && state.query) || (h === "results" && state.result)) state.route = h;
   else { state.route = "home"; }
   state.hot = null;
+  if (state.route !== "results" && location.pathname !== "/") { history.replaceState(null, "", "/" + location.hash); shownPath = "/"; }
   document.getElementById("sky").classList.toggle("compact", state.route !== "home");
   if (state.route !== "home") document.getElementById("choose").close();
   document.getElementById("rising-h").textContent = { home: "Discover", loading: "Searching…", results: "Search results" }[state.route];
@@ -1162,7 +1195,13 @@ main.addEventListener("click", e => {
     const nx = document.querySelectorAll(".row .x"); (nx[Math.min(i, nx.length - 1)] || document.getElementById("unhide"))?.focus();
   } else if (t.id === "unhide") { state.hidden.clear(); rerender(); refocus("#plot"); }
   else if (t.id === "cancel") { searchCtl?.abort(); go("home"); }
-  else if (t.id === "retry") { runSearch(state.query); }
+  else if (t.id === "retry" || t.id === "rerun") {
+    if (state.signedIn) runSearch(state.query); else showChoose(state.query);
+  }
+  else if (t.id === "share") {
+    const link = `${location.origin}/s/${state.result.slug}`;
+    navigator.clipboard.writeText(link).then(() => { document.getElementById("shared").textContent = "Link copied"; }, () => { document.getElementById("shared").textContent = link; });
+  }
   else if (t.classList.contains("tab")) selectTab(t.id.slice(4), false);
 });
 function rerender() { const y = scrollY; ({ home: renderHome, loading: renderLoading, results: renderResults })[state.route](); scrollTo(0, y); }
@@ -1227,6 +1266,13 @@ main.addEventListener("focusin", e => {
 });
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (state.route !== "loading") drawChart(currentPreset()); }, 120); });
 addEventListener("hashchange", route);
+let shownPath = location.pathname;
+addEventListener("popstate", () => {
+  if (location.pathname === shownPath) return;
+  shownPath = location.pathname;
+  const slug = location.pathname.match(/^\/s\/([a-z0-9-]{1,80})$/)?.[1];
+  if (slug) openSaved(slug); else route();
+});
 async function boot() {
   main.innerHTML = `<p class="empty">Loading today's numbers…</p>`;
   try {
@@ -1241,6 +1287,8 @@ async function boot() {
     return;
   }
   playExample(0, !reduceMotion());
+  const savedSlug = location.pathname.match(/^\/s\/([a-z0-9-]{1,80})$/)?.[1];
+  if (savedSlug) return openSaved(savedSlug);
   const q = new URLSearchParams(location.search).get("q");
   if (q) {
     history.replaceState(null, "", location.pathname + "#rising");
