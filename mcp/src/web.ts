@@ -15,6 +15,7 @@ const NOINDEX = { "X-Robots-Tag": "noindex" };
 const REFRESH_PREFIX = "refresh:";
 const REFRESH_TTL = 2 * 86400;
 const REFRESH_PER_RUN = 10;
+const SEARCHES_PER_DAY = 30;
 const SavedSearch = z.object({ query: z.string(), measuredAt: z.string() }).passthrough();
 
 const Session = z.object({ githubToken: z.string().min(1), login: z.string() });
@@ -125,6 +126,10 @@ async function search(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (!session) return json({ error: "sign-in required" }, 401);
   const body = SearchBody.safeParse(await req.json().catch(() => null));
   if (!body.success) return json({ error: "Type a few words to search for." }, 400);
+  const usedKey = `searches:${session.login}:${new Date().toISOString().slice(0, 10)}`;
+  const used = Number((await env.CACHE_KV.get(usedKey)) ?? 0);
+  if (used >= SEARCHES_PER_DAY) return json({ error: `You've run ${SEARCHES_PER_DAY} searches today. Saved searches still open, and new ones work again after midnight UTC.` }, 429);
+  await env.CACHE_KV.put(usedKey, String(used + 1), { expirationTtl: 2 * 86400 });
 
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();

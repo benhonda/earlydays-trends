@@ -739,10 +739,10 @@ function drawChart(p) {
   if (!el) return;
   const rows = rowsFor(p);
   const Wd = el.clientWidth, phone = Wd < 560;
-  const H = phone ? 280 : 400;
   const LABEL_GAP = 19;
-  const endLabels = !phone && rows.length * LABEL_GAP <= H - 44;
-  const m = { l: phone ? 40 : 56, r: endLabels ? 170 : phone ? 10 : 24, t: 14, b: 30 };
+  const endLabels = !phone;
+  const H = phone ? 280 : Math.max(400, rows.length * LABEL_GAP + 60);
+  const m = { l: phone ? 40 : 56, r: endLabels ? 170 : 10, t: 14, b: 30 };
   const iw = Wd - m.l - m.r, ih = H - m.t - m.b;
   const series = rows.map(x => ({ x, w: weekly(x.r) }));
   const scale = state.scale;
