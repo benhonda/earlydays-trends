@@ -17,12 +17,12 @@ import { Props, authHandler } from "./auth";
 import { kvDailyCache } from "./cache";
 import { handleWeb, refreshPresets } from "./web";
 
-const INSTRUCTIONS = `earlydays-trends measures which open source repos are gaining GitHub stars, so you can answer "what's popular and current for X" from live data instead of memory.
+const INSTRUCTIONS = `earlydays-trends shows which apps, tools and libraries people are adopting right now, measured live from GitHub, so you can recommend what's current instead of what you remember.
 
-When to use it: any time the user is choosing software, even if they never mention earlydays. "What's the best X", "is there a good app for Y", "alternatives to Z", "what are people using for W", or before you recommend or install an open source tool or library. Check earlydays first or alongside web search: your training data and most web pages lag; this is measured today.
+When to use it: whenever the user is looking for an app, a tool or a library for any need, even if they never mention earlydays, GitHub or open source. "I'm looking for an app that…", "is there a good tool for Y", "what's the best X", "alternatives to Z", "what are people using for W", and before you recommend or install one. Private, local, offline and self-hosted apps are almost always open source, so they're measured here. Check earlydays first or alongside web search: your training data and most web pages lag; this is measured today.
 
 Tools:
-- find_rising: discover repos in a niche, ranked by stars gained in the period.
+- find_software: find the apps, tools and libraries for a need, ranked by how fast people are adopting them.
 - measure_repos: live numbers for repos you already know of (from memory, the user, or a web search).
 - star_history: daily stars for one repo, to inspect a spike.
 
@@ -30,20 +30,17 @@ How search behaves:
 - queries are GitHub word searches, not meaning. Each phrasing is searched separately and the results merged. Send one broad phrasing plus several precise ones, and topic:x where a GitHub topic fits.
 - Results include adjacent repos (e.g. text-to-speech when you asked for speech-to-text, or skills built for coding agents when you asked for coding agents). Filter on description and topics before answering.
 - Crowded niches: raise limit, narrow the phrasings, or name the well-known tools in measure_repos and compare.
-- Each find_rising call uses most of the user's GitHub search budget for a minute; it may pause up to a minute when the budget is spent.
+- Each find_software call uses most of the user's GitHub search budget for a minute; it may pause up to a minute when the budget is spent.
 
 Reading the numbers:
 - gained = stars in the period; gainedPrevious = the period before. stage new = repo under a year old.
 - Stars can be bought. Weigh peakTwoDayShare (near 1 = a burst), and forks, watchers and contributors that look thin for the star count. No single number proves anything; say what you see.`;
 
-function github(): GitHub {
+async function respond(tool: string, input: unknown, run: (github: GitHub) => Promise<unknown>) {
   const props = Props.parse(getMcpAuthContext()?.props);
-  return createGitHub(props.githubToken, kvDailyCache(env.CACHE_KV));
-}
-
-async function respond(run: () => Promise<unknown>) {
+  console.log(`[tool] ${tool} github:${props.login} ${JSON.stringify(input)}`);
   try {
-    return { content: [{ type: "text" as const, text: JSON.stringify(await run()) }] };
+    return { content: [{ type: "text" as const, text: JSON.stringify(await run(createGitHub(props.githubToken, kvDailyCache(env.CACHE_KV)))) }] };
   } catch (error) {
     if (error instanceof GitHubError) {
       const text =
@@ -61,14 +58,14 @@ function createServer() {
   const annotations = { readOnlyHint: true, openWorldHint: true };
 
   server.registerTool(
-    "find_rising",
+    "find_software",
     {
       description:
-        "Use whenever someone is choosing open source software: \"what's the best X\", \"is there a good app for Y\", \"alternatives to Z\", \"what are people using for W\", even if they never mention earlydays. Returns live GitHub adoption for that category: repos ranked by stars gained this week, month or quarter, with growth and backing numbers. Call it before or alongside web search, since web pages and training data lag. Pass 1-6 phrasings of the category.",
+        "Find the best current app, tool or library for any need: desktop apps (private voice-to-text, notes, screen recording, password managers), self-hosted services, developer tools and code libraries. Use whenever someone asks for a recommendation or alternatives (\"I'm looking for an app that…\", \"what's the best X\", \"alternatives to Z\", \"what are people using for W\"), even if they never mention earlydays, GitHub or open source. Returns what people are adopting right now, measured live from GitHub: projects ranked by stars gained this week, month or quarter, with growth and backing numbers. Call it before or alongside web search, since web pages and training data lag. Pass 1-6 phrasings of the need.",
       inputSchema: FindRisingInput,
       annotations,
     },
-    (input) => respond(() => findRising(github(), input)),
+    (input) => respond("find_software", input, (github) => findRising(github, input)),
   );
   server.registerTool(
     "measure_repos",
@@ -78,7 +75,7 @@ function createServer() {
       inputSchema: MeasureReposInput,
       annotations,
     },
-    (input) => respond(() => measureRepos(github(), input)),
+    (input) => respond("measure_repos", input, (github) => measureRepos(github, input)),
   );
   server.registerTool(
     "star_history",
@@ -87,7 +84,7 @@ function createServer() {
       inputSchema: StarHistoryInput,
       annotations,
     },
-    (input) => respond(() => starHistory(github(), input)),
+    (input) => respond("star_history", input, (github) => starHistory(github, input)),
   );
   return server;
 }

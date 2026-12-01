@@ -53,7 +53,7 @@ Tools the agent composes; the server does bulk measurement, the agent does judgm
 
 | Tool | Does | Agent uses it to |
 |---|---|---|
-| `find_rising(queries, period, language?, age?, minStars?, limit?)` | Steps 1–7 above | Discover what it doesn't already know |
+| `find_software(queries, period, language?, age?, minStars?, limit?)` | Steps 1–7 above | Discover what it doesn't already know |
 | `measure_repos(repos[], period)` | Growth + backing numbers for named repos | Check candidates from its own memory or web search against live numbers |
 | `star_history(repo, days?)` | Daily star counts | Inspect a spike before trusting it |
 
@@ -86,13 +86,13 @@ Bun workspace, one folder per deployable. `[settled]` 2026-11-30
 | `web/` | Step 3: the website, served by the same Cloudflare Worker at `earlydays.dev`, sharing its KV cache. `[settled]` 2026-12-01 |
 
 The MCP Worker uses `@cloudflare/workers-oauth-provider` with GitHub as the upstream sign-in. `[settled]` 2026-11-30. Checked that day:
-- **Needs Workers Paid ($5/month).** The free plan allows 50 outbound calls per request; `find_rising` makes ~210. Paid allows 10,000.
+- **Needs Workers Paid ($5/month).** The free plan allows 50 outbound calls per request; `find_software` makes ~210. Paid allows 10,000.
 - **Cache in Workers KV,** keyed by repo and UTC day. Chosen while the Worker was on `workers.dev`, where the Cache API doesn't work; kept on the custom domain because it's proven.
 - **GitHub token in the grant's encrypted props.** No scopes requested; GitHub OAuth App tokens don't expire, so the grant slides 30 days while in use. Revoking the app on GitHub kills access at once: tools then answer "reconnect".
 - Hosted on the owner's Cloudflare account, Workers Paid. `[settled]` 2026-11-30
 - Served at `https://mcp.earlydays.dev/mcp`. The bare `earlydays.dev` is kept for the web app; `days.dev` is reserved as a short link. `[settled]` 2026-12-01
-- Proven in production on 2026-12-01: Claude Code signed in at `mcp.earlydays.dev`, and `find_rising` with 6 phrasings ran 24 searches and scored 150 of 1,327 candidates. A Worker deployed while the account was on Workers Free kept the 50-call limit after the upgrade; redeploying fixed it.
-- Proven end to end locally on 2026-11-30: Claude Code in a VS Code dev container → consent page → GitHub sign-in → token → `find_rising` answered in 22 s, star histories cached in KV. The redirect back into the dev container worked.
+- Proven in production on 2026-12-01: Claude Code signed in at `mcp.earlydays.dev`, and `find_software` with 6 phrasings ran 24 searches and scored 150 of 1,327 candidates. A Worker deployed while the account was on Workers Free kept the 50-call limit after the upgrade; redeploying fixed it.
+- Proven end to end locally on 2026-11-30: Claude Code in a VS Code dev container → consent page → GitHub sign-in → token → `find_software` answered in 22 s, star histories cached in KV. The redirect back into the dev container worked.
 - `[open]`, lower priority: a sign-in path for clients that can't receive a browser redirect (plain SSH, CI). Accepting a raw GitHub token is outside the MCP auth spec; the usual answer is a key minted on our site after GitHub sign-in. Build only if someone hits it.
 
 The web app shows a few pre-built niches from cache without sign-in. Searching needs GitHub sign-in, so each search uses the visitor's own rate limits. `[settled]` 2026-11-30

@@ -16,7 +16,7 @@ Three tools:
 
 | Tool | Does |
 |---|---|
-| `find_rising` | Searches a niche by several phrasings and ranks repos by stars gained this week, month or quarter |
+| `find_software` | Searches a niche by several phrasings and ranks repos by stars gained this week, month or quarter |
 | `measure_repos` | Growth and backing numbers for repos you name |
 | `star_history` | Daily star counts for one repo, to check a spike |
 
