@@ -235,6 +235,10 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
 
 /* chart */
 .chartbox{position:relative;margin:0}
+.info{position:relative;display:inline-block;margin-left:6px;vertical-align:middle}
+.info-i{width:20px;height:20px;border-radius:50%;border:2px solid var(--ink);background:#fff;color:var(--ink);font:900 12px/1 var(--text);cursor:help;padding:0;display:inline-grid;place-items:center;text-transform:none}
+.info-box{display:none;position:absolute;left:-8px;top:calc(100% + 8px);z-index:20;width:min(300px,80vw);padding:10px 12px;font-weight:700;font-size:13.5px;line-height:1.4;letter-spacing:0;text-transform:none;color:var(--ink);background:#fff}
+.info:hover .info-box,.info:focus-within .info-box{display:block}
 .charttitle{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;align-items:baseline;padding:0 2px 6px}
 .charttitle b{font-weight:900;font-size:16px}
 .charttitle span{font-weight:800;font-size:13.5px;color:var(--ink2)}
@@ -268,6 +272,15 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
 .mpf{display:flex;justify-content:space-between;gap:6px;font-size:12px;font-weight:800;color:var(--ink2);margin-top:3px}
 .mpv{color:var(--ink);font-weight:800}
 .mpv b{font-weight:900}
+.offtopic{margin:22px 0 0;padding:12px 16px}
+.offtopic summary{cursor:pointer;font-weight:900;font-size:16px}
+.offtopic p{margin:10px 0;font-weight:700;font-size:14px;color:var(--ink2)}
+.offtopic ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.offtopic li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:8px;border-top:2px dashed #E3D7B5}
+.offtopic li span{display:flex;flex-direction:column;min-width:0;flex:1;font-weight:800}
+.offtopic li .btn{flex:none;white-space:nowrap}
+.offtopic li a{overflow-wrap:anywhere}
+.offtopic li small{font-weight:700;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mpd{margin:0 0 6px;font-size:13px;font-weight:700;line-height:1.3;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
 .trend{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:4px 0 22px}
 .tcard{padding:12px 14px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -597,6 +610,7 @@ const SERIES = ["#2a78d6","#eb6834","#1baf7a","#eda100","#e87ba4","#008300","#62
 const INK = "#1B1A33";
 const TABS = [["speech","Local speech-to-text"],["agents","Terminal coding agents"],["notes","Self-hosted notes"],["orms","TypeScript ORMs"]];
 const WEEKS = 25, W0 = 180 - WEEKS * 7;
+const SHOWN_RESULTS = 20;
 const fmt = n => n.toLocaleString("en-US");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const weekly = r => Array.from({ length: WEEKS }, (_, k) => sumRange(r.daily, W0 + 7 * k, W0 + 7 * k + 7));
@@ -628,8 +642,18 @@ document.getElementById("clouds").innerHTML = [[30, 4, 120, 38], [46, 360, 150, 
 function rowsFor(p) {
   return p.repos.map((r, i) => ({ r, color: SERIES[i % SERIES.length], g: gainsFor(r, state.period), shape: shapeOf(r, p), isNew: isNewRepo(r) }))
     .filter(x => state.cls === "all" || (state.cls === "new") === x.isNew)
-    .filter(x => !(state.route === "results" && state.hidden.has(x.r.name)))
-    .sort((a, b) => b.g.now - a.g.now);
+    .filter(x => !(state.route === "results" && (state.hidden.has(x.r.name) || p.offTopic?.has(x.r.name))))
+    .sort((a, b) => b.g.now - a.g.now)
+    .slice(0, SHOWN_RESULTS);
+}
+function offTopicHTML(p) {
+  const off = p.repos.filter(r => p.offTopic?.has(r.name));
+  if (state.route !== "results" || !off.length) return "";
+  return `<details class="offtopic l2">
+    <summary>Probably not what you're after (${off.length})</summary>
+    <p>These matched your words but look like a different kind of software. An AI model sorted them, so it can be wrong: put one back if it belongs.</p>
+    <ul>${off.map(r => `<li><span><a href="${esc(r.url)}">${esc(r.name)}</a><small>${esc(r.description || "")}</small></span><button type="button" class="btn btn-quiet btn-sm" data-putback="${esc(r.name)}">Put it back</button></li>`).join("")}</ul>
+  </details>`;
 }
 
 function compareText(g, n) {
@@ -673,8 +697,13 @@ function rowHTML(x, i) {
   </li>`;
 }
 
+const CONTROL_HELP = {
+  period: "Orders projects by how many GitHub stars they gained in this window. 7 days catches this week's spikes; 90 days shows steadier growth. The yellow band on the charts marks the same window.",
+  scale: "Each its own scale: every panel fits its own numbers, so you see each project's shape. Same scale: every panel shares one scale, so you can compare sizes. One chart, log: all projects on one chart, where a project 10× bigger sits a fixed step higher.",
+  cls: "New: projects created in the last year. Established: projects older than a year. All: both.",
+};
 function ctrlHTML() {
-  const seg = (label, key, opts) => `<fieldset class="seg"><legend>${label}</legend><div class="opts seg-frame">${opts.map(([v, t]) => `<button type="button" data-set="${key}" data-val="${v}" aria-pressed="${String(state[key]) === String(v)}">${t}</button>`).join("")}</div></fieldset>`;
+  const seg = (label, key, opts) => `<fieldset class="seg"><legend>${label}<span class="info"><button type="button" class="info-i" aria-label="What ${label.toLowerCase()} means" aria-describedby="info-${key}">i</button><span class="info-box l2" role="tooltip" id="info-${key}">${CONTROL_HELP[key]}</span></span></legend><div class="opts seg-frame">${opts.map(([v, t]) => `<button type="button" data-set="${key}" data-val="${v}" aria-pressed="${String(state[key]) === String(v)}">${t}</button>`).join("")}</div></fieldset>`;
   return `<div class="ctrls">
     ${seg("Rank by stars gained in", "period", [[7, "7 days"], [30, "30 days"], [90, "90 days"]])}
     ${seg("Chart", "scale", [["own", "Each its own scale"], ["same", "Same scale"], ["log", "One chart, log"]])}
@@ -729,7 +758,8 @@ function boardHTML(p, opts) {
     </figure>
     <div class="listhead"><h4>Ranked by stars gained in the last ${n} days<button type="button" class="btn btn-quiet btn-sm btn-icon" id="qbtn" aria-expanded="${state.tip}" aria-controls="qtip" aria-label="What do the labels mean?">?</button></h4><p>${state.cls !== "all" ? (state.cls === "new" ? "Showing projects created in the last year." : "Showing projects older than a year.") : ""}</p></div>
     <p class="qtip l2" id="qtip"${state.tip ? "" : " hidden"}>Taking off / Peaked / Steady / New compare the last 30 days with the 5 months before.</p>
-    ${rows.length ? `<ol class="rows${state.route === "results" ? " has-x" : ""}">${rows.map(rowHTML).join("")}</ol>` : `<p class="empty">No projects match this filter. Try "All".</p>`}`;
+    ${rows.length ? `<ol class="rows${state.route === "results" ? " has-x" : ""}">${rows.map(rowHTML).join("")}</ol>` : `<p class="empty">No projects match this filter. Try "All".</p>`}
+    ${offTopicHTML(p)}`;
 }
 
 /* ---------- chart ---------- */
@@ -896,7 +926,7 @@ function renderResults() {
     <section class="board l1" aria-labelledby="board-h">${boardHTML(p, {
       title: p.title,
       blurb: p.blurb,
-      note: (p.measuredAt ? savedHTML(p) : "") + `<p class="note"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="#FFD23F" stroke="#1B1A33" stroke-width="2.6"/><path d="M11 6v6" stroke="#1B1A33" stroke-width="2.8" stroke-linecap="round"/><circle cx="11" cy="15.6" r="1.6" fill="#1B1A33"/></svg><span>Search matches words, not meaning, so a project can slip in that doesn't belong. Use the &times; on its row to hide it, and the chart drops its line.</span></p>`
+      note: (p.measuredAt ? savedHTML(p) : "") + `<p class="note"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="#FFD23F" stroke="#1B1A33" stroke-width="2.6"/><path d="M11 6v6" stroke="#1B1A33" stroke-width="2.8" stroke-linecap="round"/><circle cx="11" cy="15.6" r="1.6" fill="#1B1A33"/></svg><span>Search matches words, not meaning. Projects that look like a different kind of software are set aside at the bottom of the page. If anything else doesn't belong, use the &times; on its row to hide it.</span></p>`
     })}</section>`;
   drawChart(p);
 }
@@ -989,7 +1019,9 @@ function onSearchEvent(ev) {
 }
 function showSaved(saved, isNew) {
   state.query = saved.query;
-  state.result = { ...toPreset(`&ldquo;${esc(saved.query)}&rdquo;`, `${saved.results.length} projects, read from ${fmt(saved.candidatesFound)} GitHub matches.`, saved.period, saved.results, 180), slug: saved.slug, measuredAt: saved.measuredAt, refreshing: !!saved.refreshing };
+  const offTopic = new Set(saved.offTopic ?? []);
+  const shown = Math.min(SHOWN_RESULTS, saved.results.length - offTopic.size);
+  state.result = { ...toPreset(`&ldquo;${esc(saved.query)}&rdquo;`, `${shown} projects, read from ${fmt(saved.candidatesFound)} GitHub matches.`, saved.period, saved.results, 180), slug: saved.slug, measuredAt: saved.measuredAt, refreshing: !!saved.refreshing, offTopic };
   document.getElementById("q").value = saved.query;
   const path = `/s/${saved.slug}#results`;
   if (isNew) history.pushState(null, "", path); else history.replaceState(null, "", path); shownPath = location.pathname;
@@ -1193,7 +1225,8 @@ main.addEventListener("click", e => {
     const rows = [...document.querySelectorAll(".row")]; const i = rows.findIndex(r => r.dataset.name === t.dataset.hide);
     state.hidden.add(t.dataset.hide); rerender();
     const nx = document.querySelectorAll(".row .x"); (nx[Math.min(i, nx.length - 1)] || document.getElementById("unhide"))?.focus();
-  } else if (t.id === "unhide") { state.hidden.clear(); rerender(); refocus("#plot"); }
+  } else if (t.dataset.putback) { state.result.offTopic.delete(t.dataset.putback); rerender(); refocus("#plot"); }
+  else if (t.id === "unhide") { state.hidden.clear(); rerender(); refocus("#plot"); }
   else if (t.id === "cancel") { searchCtl?.abort(); go("home"); }
   else if (t.id === "retry" || t.id === "rerun") {
     if (state.signedIn) runSearch(state.query); else showChoose(state.query);

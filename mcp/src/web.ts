@@ -1,5 +1,6 @@
 import { PRESETS, createGitHub, expandQuery, findRising, measureRepos, type GitHub, type Progress } from "@earlydays/engine";
 import { z } from "zod";
+import { BACKGROUND_NEURON_CAP, DAILY_NEURON_CAP, offTopicResults } from "./ai";
 import { kvDailyCache } from "./cache";
 import { exchangeCode, githubUser } from "./github-oauth";
 import { createPkcePair, getUpstreamAuthorizeUrl } from "./upstream-oauth";
@@ -16,6 +17,7 @@ const REFRESH_PREFIX = "refresh:";
 const REFRESH_TTL = 2 * 86400;
 const REFRESH_PER_RUN = 10;
 const SEARCHES_PER_DAY = 30;
+const RESULTS_BEFORE_CHECK = 30;
 const SavedSearch = z.object({ query: z.string(), measuredAt: z.string() }).passthrough();
 
 const Session = z.object({ githubToken: z.string().min(1), login: z.string() });
@@ -80,7 +82,7 @@ export async function refreshSavedSearches(env: Env): Promise<void> {
     const saved = SavedSearch.safeParse(await env.CACHE_KV.get(`${SEARCH_PREFIX}${slug}`, "json"));
     try {
       if (saved.success && measuredBeforeToday(saved.data.measuredAt)) {
-        await measureAndSave(env, github, saved.data.query);
+        await measureAndSave(env, github, saved.data.query, BACKGROUND_NEURON_CAP);
         console.log(`[refresh] OK ${slug}`);
       }
       await env.CACHE_KV.delete(name);
@@ -90,11 +92,12 @@ export async function refreshSavedSearches(env: Env): Promise<void> {
   }
 }
 
-async function measureAndSave(env: Env, github: GitHub, query: string, onProgress?: (p: Progress) => void) {
+async function measureAndSave(env: Env, github: GitHub, query: string, aiCap: number, onProgress?: (p: Progress) => void) {
   const queries = expandQuery(query);
-  const result = await findRising(github, { queries, period: "month", limit: 20 }, new Date(), { dailyDays: DAILY_DAYS, onProgress });
+  const result = await findRising(github, { queries, period: "month", limit: RESULTS_BEFORE_CHECK }, new Date(), { dailyDays: DAILY_DAYS, onProgress });
+  const offTopic = await offTopicResults(env, query, result.results, aiCap);
   const slug = searchSlug(query);
-  const saved = { type: "result", query, slug, measuredAt: new Date().toISOString(), queries, ...result };
+  const saved = { type: "result", query, slug, measuredAt: new Date().toISOString(), queries, offTopic, ...result };
   if (slug) await env.CACHE_KV.put(`${SEARCH_PREFIX}${slug}`, JSON.stringify(saved), { expirationTtl: SEARCH_TTL });
   return saved;
 }
@@ -139,7 +142,7 @@ async function search(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
 
   const run = (async () => {
     try {
-      const saved = await measureAndSave(env, github, body.data.q, (p) => void send({ type: "progress", ...p }));
+      const saved = await measureAndSave(env, github, body.data.q, DAILY_NEURON_CAP, (p) => void send({ type: "progress", ...p }));
       await send(saved);
     } catch (error) {
       console.log(`[search] FAILED github:${session.login} ${error instanceof Error ? error.message : String(error)}`);
