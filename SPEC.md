@@ -103,7 +103,7 @@ Web design, agreed 2026-12-01 (the approved mock-up is the reference; its source
 - Every result carries 180 days of daily stars for the charts (engine option `dailyDays`), a shape label (new / taking off / peaked in <month> / steady) and the two-day-spike flag.
 - Signed-out search shows "Two ways to search": ask your agent, or sign in with GitHub.
 - Look: cartoon sky and grass, Grandstander display type with a ring-of-shadows outline, Nunito body, the rising-star logo (frameless next to the wordmark, flat sky tile alone).
-- `[open]` Pre-built categories need a GitHub token the server owns for the daily refresh. `[open]` Web sign-in needs its own GitHub OAuth App (one callback host per app).
+- `[settled]` Pre-built categories refresh daily (cron, `mcp/src/web.ts` `refreshPresets`) with `GITHUB_SERVER_TOKEN`, a fine-grained token with no permissions. `[settled]` Web sign-in reuses the MCP's GitHub OAuth App with a second redirect URI, `https://earlydays.dev/auth/callback`; sessions live in `CACHE_KV` behind an HttpOnly cookie.
 
 ## Open source hygiene
 

@@ -46,7 +46,7 @@ export type RepoMomentum = {
   daily?: number[];
 };
 
-export type Progress = { step: "search" | "history" | "backing"; done: number; total: number };
+export type Progress = { step: "search" | "history" | "backing"; done: number; total: number; found?: number };
 export type RunOptions = { dailyDays?: number; onProgress?: (p: Progress) => void };
 
 type PeriodRange = { from: string; to: string; days: number };
@@ -81,7 +81,7 @@ export async function findRising(github: GitHub, rawInput: unknown, now = new Da
         });
         return measured && { name: repo.full_name, ...measured };
       },
-      report("history", candidates.length),
+      report("history", candidates.length, unique.size),
     )
   ).filter((s) => s !== null);
 
@@ -189,12 +189,21 @@ function momentum(repo: FullRepo, growth: Growth, contributors: number, today: D
   };
 }
 
-/** One plain-language search becomes the phrasings GitHub search needs: as typed, hyphenated, and as a topic. */
+const QUALIFIERS = new Set(["a", "an", "the", "for", "best", "good", "top", "local", "private", "offline", "free", "open", "source", "app", "apps", "tool", "tools", "library", "libraries", "self", "hosted", "selfhosted", "alternative", "alternatives"]);
+
+/**
+ * One plain-language search becomes the phrasings GitHub search needs. GitHub matches every word, so
+ * "local speech to text" misses most speech-to-text apps: we also search the core phrase without
+ * qualifier words, its hyphenated form and its topic.
+ */
 export function expandQuery(text: string): string[] {
   const typed = text.trim().replace(/\s+/g, " ");
-  const slug = typed.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const variants = [typed, typed.includes(" ") ? slug : "", slug && !typed.startsWith("topic:") ? `topic:${slug}` : ""];
-  return [...new Set(variants.filter(Boolean))];
+  if (typed.startsWith("topic:")) return [typed];
+  const words = typed.toLowerCase().split(" ");
+  const core = words.filter((w) => !QUALIFIERS.has(w)).join(" ") || typed.toLowerCase();
+  const slug = core.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const variants = [typed, core, core.includes(" ") ? slug : "", slug ? `topic:${slug}` : ""];
+  return [...new Set(variants.filter(Boolean).map((v) => v.toLowerCase()))].slice(0, 5);
 }
 
 type Band = { stage: "new" | "established"; createdQualifier: string; requirePush: boolean };
@@ -266,10 +275,11 @@ function dailySeries(weeks: StarWeek[], clock: Clock, days: number): number[] {
 }
 
 function progress(opts: RunOptions) {
-  return (step: Progress["step"], total: number) => {
+  return (step: Progress["step"], total: number, found?: number) => {
     let done = 0;
-    opts.onProgress?.({ step, done, total });
-    return () => opts.onProgress?.({ step, done: ++done, total });
+    const extra = found === undefined ? {} : { found };
+    opts.onProgress?.({ step, done, total, ...extra });
+    return () => opts.onProgress?.({ step, done: ++done, total, ...extra });
   };
 }
 

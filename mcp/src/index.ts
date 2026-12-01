@@ -15,6 +15,7 @@ import {
 } from "@earlydays/engine";
 import { Props, authHandler } from "./auth";
 import { kvDailyCache } from "./cache";
+import { handleWeb, refreshPresets } from "./web";
 
 const INSTRUCTIONS = `earlydays-trends measures which open source repos are gaining GitHub stars, so you can answer "what's popular and current for X" from live data instead of memory.
 
@@ -93,7 +94,7 @@ function createServer() {
 
 const mcpHandler = createMcpHandler(createServer);
 
-export default new OAuthProvider<Env>({
+const provider = new OAuthProvider<Env>({
   apiRoute: "/mcp",
   apiHandler: {
     fetch(request: Request, env: Env, ctx: ExecutionContext) {
@@ -110,3 +111,16 @@ export default new OAuthProvider<Env>({
   refreshTokenTTL: 30 * 86400,
   refreshTokenIdleTTL: 30 * 86400,
 });
+
+const MCP_PATHS = new Set(["/mcp", "/authorize", "/token", "/register", "/callback"]);
+
+export default {
+  fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    const url = new URL(request.url);
+    const forMcp = url.hostname.startsWith("mcp.") || MCP_PATHS.has(url.pathname) || url.pathname.startsWith("/.well-known/");
+    return forMcp ? provider.fetch(request, env, ctx) : handleWeb(request, env, ctx);
+  },
+  scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(refreshPresets(env));
+  },
+} satisfies ExportedHandler<Env>;

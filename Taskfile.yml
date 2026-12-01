@@ -43,6 +43,15 @@ tasks:
     cmds:
       - bunx wrangler secret put GITHUB_CLIENT_ID
       - bunx wrangler secret put GITHUB_CLIENT_SECRET
+      - bunx wrangler secret put GITHUB_SERVER_TOKEN
+
+  mcp:secret:server-token:
+    desc: Set the GitHub token the website uses to refresh the categories (fine-grained, no permissions)
+    dir: mcp
+    interactive: true
+    env: *cf-env
+    cmds:
+      - bunx wrangler secret put GITHUB_SERVER_TOKEN
 
   mcp:secret:github:
     desc: Rotate the GitHub OAuth App client secret
