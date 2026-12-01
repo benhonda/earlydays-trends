@@ -1,4 +1,4 @@
-import { PRESETS, createGitHub, expandQuery, findRising, measureRepos, type Progress } from "@earlydays/engine";
+import { PRESETS, createGitHub, expandQuery, findRising, measureRepos, type GitHub, type Progress } from "@earlydays/engine";
 import { z } from "zod";
 import { kvDailyCache } from "./cache";
 import { exchangeCode, githubUser } from "./github-oauth";
@@ -12,6 +12,10 @@ const SNAPSHOT_KEY = "presets:snapshot";
 const SEARCH_PREFIX = "search:";
 const SEARCH_TTL = 90 * 86400;
 const NOINDEX = { "X-Robots-Tag": "noindex" };
+const REFRESH_PREFIX = "refresh:";
+const REFRESH_TTL = 2 * 86400;
+const REFRESH_PER_RUN = 10;
+const SavedSearch = z.object({ query: z.string(), measuredAt: z.string() }).passthrough();
 
 const Session = z.object({ githubToken: z.string().min(1), login: z.string() });
 const Login = z.object({ verifier: z.string(), next: z.string() });
@@ -41,12 +45,14 @@ export async function handleWeb(req: Request, env: Env, ctx: ExecutionContext): 
     case "POST /auth/logout":
       return logout(req, env);
   }
-  const saved = url.pathname.match(/^\/api\/s\/([a-z0-9-]{1,80})$/);
-  if (req.method === "GET" && saved) {
-    const result = await env.CACHE_KV.get(`${SEARCH_PREFIX}${saved[1]}`);
-    return result
-      ? new Response(result, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...NOINDEX } })
-      : json({ error: "not saved yet" }, 404);
+  const savedPath = url.pathname.match(/^\/api\/s\/([a-z0-9-]{1,80})$/);
+  if (req.method === "GET" && savedPath) {
+    const slug = savedPath[1];
+    const saved = SavedSearch.safeParse(await env.CACHE_KV.get(`${SEARCH_PREFIX}${slug}`, "json"));
+    if (!saved.success) return json({ error: "not saved yet" }, 404);
+    const refreshing = measuredBeforeToday(saved.data.measuredAt);
+    if (refreshing) await env.CACHE_KV.put(`${REFRESH_PREFIX}${slug}`, "1", { expirationTtl: REFRESH_TTL });
+    return json({ ...saved.data, refreshing });
   }
   if (req.method === "GET" && /^\/s\/[a-z0-9-]{1,80}$/.test(url.pathname)) {
     const page = await env.ASSETS.fetch(new Request(new URL("/", url), req));
@@ -63,6 +69,37 @@ export function searchSlug(query: string): string {
 
 export async function refreshPresets(env: Env): Promise<void> {
   await env.CACHE_KV.put(SNAPSHOT_KEY, JSON.stringify(await buildPresets(env)));
+}
+
+export async function refreshSavedSearches(env: Env): Promise<void> {
+  const { keys } = await env.CACHE_KV.list({ prefix: REFRESH_PREFIX, limit: REFRESH_PER_RUN });
+  const github = createGitHub(env.GITHUB_SERVER_TOKEN, kvDailyCache(env.CACHE_KV));
+  for (const { name } of keys) {
+    const slug = name.slice(REFRESH_PREFIX.length);
+    const saved = SavedSearch.safeParse(await env.CACHE_KV.get(`${SEARCH_PREFIX}${slug}`, "json"));
+    try {
+      if (saved.success && measuredBeforeToday(saved.data.measuredAt)) {
+        await measureAndSave(env, github, saved.data.query);
+        console.log(`[refresh] OK ${slug}`);
+      }
+      await env.CACHE_KV.delete(name);
+    } catch (error) {
+      console.log(`[refresh] FAILED ${slug} ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
+
+async function measureAndSave(env: Env, github: GitHub, query: string, onProgress?: (p: Progress) => void) {
+  const queries = expandQuery(query);
+  const result = await findRising(github, { queries, period: "month", limit: 20 }, new Date(), { dailyDays: DAILY_DAYS, onProgress });
+  const slug = searchSlug(query);
+  const saved = { type: "result", query, slug, measuredAt: new Date().toISOString(), queries, ...result };
+  if (slug) await env.CACHE_KV.put(`${SEARCH_PREFIX}${slug}`, JSON.stringify(saved), { expirationTtl: SEARCH_TTL });
+  return saved;
+}
+
+function measuredBeforeToday(measuredAt: string): boolean {
+  return measuredAt.slice(0, 10) < new Date().toISOString().slice(0, 10);
 }
 
 async function presetsSnapshot(env: Env) {
@@ -94,15 +131,10 @@ async function search(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   const encoder = new TextEncoder();
   const send = (event: object) => writer.write(encoder.encode(`${JSON.stringify(event)}\n`));
   const github = createGitHub(session.githubToken, kvDailyCache(env.CACHE_KV));
-  const queries = expandQuery(body.data.q);
 
   const run = (async () => {
     try {
-      const onProgress = (p: Progress) => void send({ type: "progress", ...p });
-      const result = await findRising(github, { queries, period: "month", limit: 20 }, new Date(), { dailyDays: DAILY_DAYS, onProgress });
-      const slug = searchSlug(body.data.q);
-      const saved = { type: "result", query: body.data.q, slug, measuredAt: new Date().toISOString(), queries, ...result };
-      if (slug) await env.CACHE_KV.put(`${SEARCH_PREFIX}${slug}`, JSON.stringify(saved), { expirationTtl: SEARCH_TTL });
+      const saved = await measureAndSave(env, github, body.data.q, (p) => void send({ type: "progress", ...p }));
       await send(saved);
     } catch (error) {
       console.log(`[search] FAILED github:${session.login} ${error instanceof Error ? error.message : String(error)}`);

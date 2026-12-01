@@ -989,7 +989,7 @@ function onSearchEvent(ev) {
 }
 function showSaved(saved, isNew) {
   state.query = saved.query;
-  state.result = { ...toPreset(`&ldquo;${esc(saved.query)}&rdquo;`, `${saved.results.length} projects, read from ${fmt(saved.candidatesFound)} GitHub matches.`, saved.period, saved.results, 180), slug: saved.slug, measuredAt: saved.measuredAt };
+  state.result = { ...toPreset(`&ldquo;${esc(saved.query)}&rdquo;`, `${saved.results.length} projects, read from ${fmt(saved.candidatesFound)} GitHub matches.`, saved.period, saved.results, 180), slug: saved.slug, measuredAt: saved.measuredAt, refreshing: !!saved.refreshing };
   document.getElementById("q").value = saved.query;
   const path = `/s/${saved.slug}#results`;
   if (isNew) history.pushState(null, "", path); else history.replaceState(null, "", path); shownPath = location.pathname;
@@ -999,7 +999,7 @@ function savedHTML(p) {
   const at = new Date(p.measuredAt);
   const today = new Date(TODAY);
   const stale = at.getUTCFullYear() !== today.getUTCFullYear() || at.getUTCMonth() !== today.getUTCMonth() || at.getUTCDate() !== today.getUTCDate();
-  return `<p class="saved"><span>Measured ${MONTHS[at.getUTCMonth()]} ${at.getUTCDate()}.</span>
+  return `<p class="saved"><span>Measured ${MONTHS[at.getUTCMonth()]} ${at.getUTCDate()}.${p.refreshing ? " Today's numbers arrive within the hour." : ""}</span>
     <button class="btn btn-secondary btn-sm" type="button" id="share">Copy link</button>
     ${stale ? `<button class="btn btn-quiet btn-sm" type="button" id="rerun">Measure again today</button>` : ""}
     <span id="shared" role="status"></span></p>`;

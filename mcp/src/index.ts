@@ -15,7 +15,7 @@ import {
 } from "@earlydays/engine";
 import { Props, authHandler } from "./auth";
 import { kvDailyCache } from "./cache";
-import { handleWeb, refreshPresets } from "./web";
+import { handleWeb, refreshPresets, refreshSavedSearches } from "./web";
 
 const INSTRUCTIONS = `earlydays-trends shows which apps, tools and libraries people are adopting right now, measured live from GitHub, so you can recommend what's current instead of what you remember.
 
@@ -109,7 +109,12 @@ const provider = new OAuthProvider<Env>({
   refreshTokenIdleTTL: 30 * 86400,
 });
 
-const MCP_PATHS = new Set(["/mcp", "/authorize", "/token", "/register", "/callback"]);
+const SCHEDULE = {
+  "20 0 * * *": refreshPresets,
+  "5 * * * *": refreshSavedSearches,
+};
+
+const MCP_PATHS =new Set(["/mcp", "/authorize", "/token", "/register", "/callback"]);
 
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext) {
@@ -117,7 +122,9 @@ export default {
     const forMcp = url.hostname.startsWith("mcp.") || MCP_PATHS.has(url.pathname) || url.pathname.startsWith("/.well-known/");
     return forMcp ? provider.fetch(request, env, ctx) : handleWeb(request, env, ctx);
   },
-  scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(refreshPresets(env));
+  scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    const job = SCHEDULE[controller.cron as keyof typeof SCHEDULE];
+    if (!job) throw new Error(`No job for cron "${controller.cron}"; it must match one in wrangler.jsonc triggers.crons`);
+    ctx.waitUntil(job(env));
   },
 } satisfies ExportedHandler<Env>;

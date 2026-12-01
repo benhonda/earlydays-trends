@@ -9,7 +9,7 @@
 		{ "pattern": "mcp.earlydays.dev", "custom_domain": true }
 	],
 	"assets": { "directory": "../web/public", "binding": "ASSETS", "run_worker_first": true },
-	"triggers": { "crons": ["20 0 * * *"] },
+	"triggers": { "crons": ["20 0 * * *", "5 * * * *"] },
 	"preview_urls": false,
 	"compatibility_date": "2026-11-30",
 	// nodejs_compat: needed by agents/mcp/server (AsyncLocalStorage).
