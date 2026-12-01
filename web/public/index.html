@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="The open source tools builders like you are reaching for right now, measured from GitHub every day. Use it from your AI agent or the web.">
 <title>earlydays</title>
+<script>if (/^\/s\/[a-z0-9-]{1,80}$/.test(location.pathname)) document.documentElement.classList.add("saved-view");</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20aria-hidden%3D%22true%22%3E%3CclipPath%20id%3D%22k11%22%3E%3Cpath%20d%3D%22M18%204H46A14%2014%200%200%201%2060%2018V46A14%2014%200%200%201%2046%2060H18A14%2014%200%200%201%204%2046V18A14%2014%200%200%201%2018%204Z%22/%3E%3C/clipPath%3E%3Cpath%20d%3D%22M18%204H46A14%2014%200%200%201%2060%2018V46A14%2014%200%200%201%2046%2060H18A14%2014%200%200%201%204%2046V18A14%2014%200%200%201%2018%204Z%22%20fill%3D%22%2362C6F2%22/%3E%3Cg%20clip-path%3D%22url%28%23k11%29%22%3E%3Cpath%20d%3D%22M19.5%2044.5L13%2051%22%20fill%3D%22none%22%20stroke%3D%22%231B1A33%22%20stroke-width%3D%225%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M28.83%2012.34Q29.53%208.97%2031.54%2011.76L36.78%2019.08Q38.07%2020.86%2040.25%2020.62L49.2%2019.63Q52.62%2019.25%2050.58%2022.02L45.25%2029.27Q43.95%2031.05%2044.85%2033.05L48.56%2041.25Q49.98%2044.39%2046.71%2043.3L38.17%2040.47Q36.08%2039.78%2034.45%2041.26L27.8%2047.32Q25.26%2049.64%2025.28%2046.2L25.33%2037.2Q25.34%2035%2023.43%2033.91L15.61%2029.46Q12.62%2027.75%2015.9%2026.71L24.47%2023.98Q26.57%2023.31%2027.01%2021.15Z%22%20fill%3D%22%23FFD23F%22/%3E%3Cpath%20d%3D%22M28.83%2012.34Q29.53%208.97%2031.54%2011.76L36.78%2019.08Q38.07%2020.86%2040.25%2020.62L49.2%2019.63Q52.62%2019.25%2050.58%2022.02L45.25%2029.27Q43.95%2031.05%2044.85%2033.05L48.56%2041.25Q49.98%2044.39%2046.71%2043.3L38.17%2040.47Q36.08%2039.78%2034.45%2041.26L27.8%2047.32Q25.26%2049.64%2025.28%2046.2L25.33%2037.2Q25.34%2035%2023.43%2033.91L15.61%2029.46Q12.62%2027.75%2015.9%2026.71L24.47%2023.98Q26.57%2023.31%2027.01%2021.15Z%22%20fill%3D%22none%22%20stroke%3D%22%231B1A33%22%20stroke-width%3D%225%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22/%3E%3C/g%3E%3Cpath%20d%3D%22M18%204H46A14%2014%200%200%201%2060%2018V46A14%2014%200%200%201%2046%2060H18A14%2014%200%200%201%204%2046V18A14%2014%200%200%201%2018%204Z%22%20fill%3D%22none%22%20stroke%3D%22%231B1A33%22%20stroke-width%3D%225%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -369,8 +370,9 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
 @keyframes draw{60%,100%{stroke-dashoffset:0}}
 
 /* compact top for search pages */
-.compact .hero,.compact .setup{display:none}
-.compact .hills{margin-top:16px;height:80px}
+.compact .hero,.compact .setup,.saved-view .hero,.saved-view .setup{display:none}
+.compact .hills,.saved-view .hills{margin-top:16px;height:80px}
+.saved-view #rising-h{visibility:hidden}
 
 /* footer: ink surface, text links only */
 .foot{position:relative;background:var(--ink);color:var(--onink);padding:40px var(--gut) 28px;border-top:6px solid var(--grass2)}
@@ -1076,6 +1078,7 @@ function route() {
   state.hot = null;
   if (state.route !== "results" && location.pathname !== "/") { history.replaceState(null, "", "/" + location.hash); shownPath = "/"; }
   document.getElementById("sky").classList.toggle("compact", state.route !== "home");
+  document.documentElement.classList.remove("saved-view");
   if (state.route !== "home") document.getElementById("choose").close();
   document.getElementById("rising-h").textContent = { home: "Discover", loading: "Searching…", results: "Search results" }[state.route];
   document.title = { home: "earlydays", loading: "Searching | earlydays", results: "Results | earlydays" }[state.route];
