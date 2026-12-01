@@ -1,0 +1,12 @@
+{
+  "name": "earlydays",
+  "description": "earlydays: what builders are adopting right now, measured from GitHub.",
+  "owner": { "name": "benhonda", "url": "https://github.com/benhonda" },
+  "plugins": [
+    {
+      "name": "earlydays",
+      "source": "./plugin",
+      "description": "When you're looking for an app, tool or library, Claude checks what people are adopting right now, measured live from GitHub, before it recommends anything."
+    }
+  ]
+}

@@ -6,11 +6,11 @@ Built for AI agents: ask "what are the top rising local speech-to-text apps this
 
 ## Use it
 
-Add the MCP server to Claude Code, then sign in with GitHub when prompted (no permissions requested; it reads public data with your own rate limits):
+Install the earlydays plugin. It adds the MCP server and a skill that tells Claude to check earlydays whenever you're looking for software, so you never have to ask for it. Sign in with GitHub when prompted (no permissions requested; it reads public data with your own rate limits).
 
-```
-claude mcp add --transport http earlydays-trends https://mcp.earlydays.dev/mcp
-```
+- **Claude Code:** `/plugin install earlydays --marketplace benhonda/earlydays-trends`
+- **Claude (web and desktop):** Customize → Plugins → Add → Add marketplace → `benhonda/earlydays-trends`, then add earlydays and connect it on its Connectors tab.
+- **Any other MCP client:** add the remote server `https://mcp.earlydays.dev/mcp`. See [earlydays.dev](https://earlydays.dev/#how) for each app.
 
 Three tools:
 

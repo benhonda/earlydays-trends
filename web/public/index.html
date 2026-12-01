@@ -1025,16 +1025,17 @@ const ICONS = {
   plug: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5v5M15 2.5v5M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0zM12 16v5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 const URL_ = "https://mcp.earlydays.dev/mcp";
+const MARKETPLACE = "benhonda/earlydays-trends";
 const SIGNIN = { title: "Sign in with GitHub once", text: "Your app opens GitHub the first time it connects. No permissions requested, and nothing you ask is stored." };
 const ASK = { title: "Ask the way you already do", text: "Your agent checks earlydays when a question is about tools or libraries." };
 const CLIENTS = [
   { key: "claude-code", label: "Claude Code", icon: "claude", steps: [
-    { title: "Run one command", code: `claude mcp add --transport http earlydays-trends ${URL_}`, prompt: true },
-    { title: SIGNIN.title, text: "Type /mcp in Claude Code, pick earlydays-trends and finish signing in in your browser. Or run claude mcp login earlydays-trends from your shell. No permissions requested." },
+    { title: "Paste this into Claude Code", code: `/plugin install earlydays --marketplace ${MARKETPLACE}` },
+    { title: SIGNIN.title, text: "Type /mcp, pick earlydays-trends and finish signing in in your browser. No permissions requested." },
     ASK] },
   { key: "claude", label: "Claude", icon: "claude", steps: [
-    { title: "Add a custom connector", text: "Open Settings → Plugins → Browse plugins (at the bottom) → Add → Add custom connector. Name it earlydays, paste the server URL below and click Continue." },
-    { title: SIGNIN.title, text: "Claude opens GitHub to sign in. No permissions requested, and nothing you ask is stored." },
+    { title: "Add the earlydays marketplace", text: "In Claude, open Customize → Plugins → Add → Add marketplace, and paste:", code: MARKETPLACE },
+    { title: "Add earlydays and connect", text: "Pick earlydays and click Add. On its Connectors tab, click Connect and sign in with GitHub. No permissions requested." },
     ASK] },
   { key: "codex", label: "Codex", icon: "terminal", steps: [
     { title: "Run one command", code: `codex mcp add earlydays-trends --url ${URL_}`, prompt: true },
@@ -1056,6 +1057,7 @@ function showClient(key) {
   document.getElementById("ssteps").innerHTML = c.steps.map((s, i) => `<li${s.code && s.code.includes("\n") ? ' class="wide"' : ""}>
     <span class="num" aria-hidden="true">${i + 1}</span>
     <h3>${esc(s.title)}</h3>
+    ${s.code && s.text ? `<p>${esc(s.text)}</p>` : ""}
     ${s.code ? `<div class="cmd"><code class="l2 f-ink${s.code.includes("\n") ? " pre" : ""}">${s.prompt ? '<span class="pr" aria-hidden="true">$ </span>' : ""}${esc(s.code)}</code><button class="btn btn-secondary" type="button" data-copy="${esc(s.code)}">Copy</button></div>` : `<p>${esc(s.text)}</p>`}
   </li>`).join("");
 }

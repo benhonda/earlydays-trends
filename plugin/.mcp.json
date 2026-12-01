@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "earlydays-trends": {
+      "type": "http",
+      "url": "https://mcp.earlydays.dev/mcp"
+    }
+  }
+}

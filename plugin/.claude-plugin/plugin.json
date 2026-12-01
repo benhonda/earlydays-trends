@@ -1,0 +1,10 @@
+{
+  "name": "earlydays",
+  "displayName": "earlydays",
+  "version": "0.1.0",
+  "description": "When you're looking for an app, tool or library, Claude checks what people are adopting right now, measured live from GitHub, before it recommends anything.",
+  "author": { "name": "benhonda", "url": "https://github.com/benhonda" },
+  "homepage": "https://earlydays.dev",
+  "repository": "https://github.com/benhonda/earlydays-trends",
+  "license": "MIT"
+}
