@@ -56,6 +56,7 @@ const ACTIVE_WITHIN_DAYS = 30;
 const NEW_UNDER_DAYS = 365;
 const PRECUT_BY_VELOCITY = 120;
 const PRECUT_BY_TOTAL = 30;
+const PRECUT_BY_TOPIC = 30;
 const NOT_MEASURABLE = new Set([404, 409, 451]);
 
 export async function findRising(github: GitHub, rawInput: unknown, now = new Date(), opts: RunOptions = {}) {
@@ -68,7 +69,8 @@ export async function findRising(github: GitHub, rawInput: unknown, now = new Da
   const unique = new Map<string, Repo>();
   for (const page of pages) for (const r of page.items) if (!r.fork && !r.archived) unique.set(r.full_name, r);
 
-  const candidates = precut([...unique.values()], clock.today);
+  const searchedTopics = new Set(input.queries.filter((q) => q.startsWith("topic:")).map((q) => q.slice(6)));
+  const candidates = precut([...unique.values()], clock.today, searchedTopics);
   const skipped: string[] = [];
   const scored = (
     await mapLimit(
@@ -256,15 +258,17 @@ function ageDays(repo: Repo, today: Date): number {
   return (today.getTime() - Date.parse(repo.created_at)) / DAY_MS;
 }
 
-function precut(repos: Repo[], today: Date): Repo[] {
+function precut(repos: Repo[], today: Date, searchedTopics: Set<string>): Repo[] {
   const velocity = (r: Repo) => r.stargazers_count / Math.max(ageDays(r, today), 14);
-  const byVelocity = [...repos].sort((a, b) => velocity(b) - velocity(a)).slice(0, PRECUT_BY_VELOCITY);
-  const picked = new Set(byVelocity.map((r) => r.full_name));
-  const byTotal = [...repos]
-    .sort((a, b) => b.stargazers_count - a.stargazers_count)
-    .filter((r) => !picked.has(r.full_name))
-    .slice(0, PRECUT_BY_TOTAL);
-  return [...byVelocity, ...byTotal];
+  const byStars = [...repos].sort((a, b) => b.stargazers_count - a.stargazers_count);
+  const picked = new Map<string, Repo>();
+  const take = (list: Repo[], n: number) => {
+    for (const r of list.filter((r) => !picked.has(r.full_name)).slice(0, n)) picked.set(r.full_name, r);
+  };
+  take(byStars.filter((r) => r.topics.some((t) => searchedTopics.has(t))), PRECUT_BY_TOPIC);
+  take([...repos].sort((a, b) => velocity(b) - velocity(a)), PRECUT_BY_VELOCITY);
+  take(byStars, PRECUT_BY_TOTAL);
+  return [...picked.values()];
 }
 
 function dailyStars(weeks: StarWeek[]): Map<number, number> {

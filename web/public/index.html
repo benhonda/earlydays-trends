@@ -771,7 +771,7 @@ function drawChart(p) {
   const Wd = el.clientWidth, phone = Wd < 560;
   const LABEL_GAP = 19;
   const endLabels = !phone;
-  const H = phone ? 280 : Math.max(400, rows.length * LABEL_GAP + 60);
+  const H = phone ? 280 : Math.max(400, rows.length * LABEL_GAP + 14 + 30 + 12);
   const m = { l: phone ? 40 : 56, r: endLabels ? 170 : 10, t: 14, b: 30 };
   const iw = Wd - m.l - m.r, ih = H - m.t - m.b;
   const series = rows.map(x => ({ x, w: weekly(x.r) }));
@@ -809,9 +809,9 @@ function drawChart(p) {
   });
   if (endLabels) {
     const labs = series.map(s => ({ s, y: Y(s.v[WEEKS - 1]) })).sort((a, b) => a.y - b.y);
-    for (let i = 1; i < labs.length; i++) labs[i].y = Math.max(labs[i].y, labs[i - 1].y + LABEL_GAP);
-    const over = labs.length ? labs[labs.length - 1].y - (m.t + ih + 4) : 0;
-    if (over > 0) { labs.forEach(l => l.y -= over); for (let i = labs.length - 2; i >= 0; i--) labs[i].y = Math.min(labs[i].y, labs[i + 1].y - LABEL_GAP); }
+    const top = m.t + 6, bottom = m.t + ih;
+    labs.forEach((l, i) => { l.y = Math.max(l.y, top, i ? labs[i - 1].y + LABEL_GAP : top); });
+    for (let i = labs.length - 1; i >= 0; i--) labs[i].y = Math.min(labs[i].y, i === labs.length - 1 ? bottom : labs[i + 1].y - LABEL_GAP);
     const clip = name => name.length > 16 ? name.slice(0, 15) + "…" : name;
     labs.forEach(l => {
       const x0 = X(WEEKS - 1) + 10, ty = Y(l.s.v[WEEKS - 1]);
