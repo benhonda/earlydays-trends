@@ -191,10 +191,10 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
 .sbox .input{padding-left:60px;font-size:22px}
 .choose{margin-top:18px;padding:16px 18px 18px;scroll-margin-top:16px}
 .choose h3{margin:0 0 12px;font-family:var(--display);font-weight:var(--dw);font-size:24px}
-.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.way{padding:14px 16px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-.way h4{margin:0;font-family:var(--display);font-weight:var(--dw);font-size:20px}
-.way p{margin:0 0 4px;font-weight:700;font-size:15.5px;flex:1}
+.choose p{margin:0 0 14px;font-weight:700;font-size:15.5px;max-width:62ch}
+.choose h3 q{quotes:"\201C" "\201D"}
+.choose-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.choose-alt{font-weight:800;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 
 /* hills */
 .hills{position:relative;z-index:1;display:block;width:calc(100% + 2 * var(--gut));margin:30px calc(-1 * var(--gut)) -2px;height:110px}
@@ -368,7 +368,6 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
   .bar{flex-wrap:nowrap}
   .nav{gap:6px}
   .nav .btn{padding:6px 12px;font-size:15px}
-  .ways{grid-template-columns:minmax(0,1fr)}
   .num{width:34px;height:34px;font-size:18px}
   .tbody{padding:14px 12px;min-height:600px}
   .tl.you{font-size:14px}
@@ -483,19 +482,12 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
         </div>
         <button class="btn btn-primary btn-lg" type="submit">Search</button>
       </div>
-      <section class="choose l2 f-cream" id="choose" hidden aria-labelledby="choose-h" tabindex="-1">
-        <h3 id="choose-h">Two ways to search</h3>
-        <div class="ways">
-          <div class="way l3">
-            <h4>Ask your agent</h4>
-            <p>Already set up? Ask it in plain words. Not yet? It takes one command.</p>
-            <a class="btn btn-secondary" href="#how">Show me how</a>
-          </div>
-          <div class="way l3">
-            <h4>Search here</h4>
-            <p>Sign in with GitHub. We ask for no permissions and store nothing.</p>
-            <button class="btn btn-primary" type="button" id="signin"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 1.5a10.5 10.5 0 0 0-3.3 20.5c.5.1.7-.2.7-.5v-1.9c-2.9.6-3.5-1.3-3.5-1.3-.5-1.2-1.2-1.5-1.2-1.5-1-.7.1-.6.1-.6 1 .1 1.6 1.1 1.6 1.1.9 1.6 2.5 1.2 3.1.9.1-.7.4-1.2.7-1.4-2.3-.3-4.8-1.2-4.8-5.2 0-1.1.4-2.1 1.1-2.8-.1-.3-.5-1.4.1-2.8 0 0 .9-.3 2.9 1.1a10 10 0 0 1 5.3 0c2-1.4 2.9-1.1 2.9-1.1.6 1.4.2 2.5.1 2.8.7.7 1.1 1.7 1.1 2.8 0 4-2.5 4.9-4.8 5.2.4.3.7 1 .7 1.9v2.9c0 .3.2.6.7.5A10.5 10.5 0 0 0 12 1.5z"/></svg>Sign in with GitHub</button>
-          </div>
+      <section class="choose l2 f-cream" id="choose" hidden aria-labelledby="choose-h" aria-live="polite">
+        <h3 id="choose-h">Sign in to search <q id="choose-q"></q></h3>
+        <p>Searching reads GitHub's star history with your own GitHub account, so it needs a quick sign-in. We ask for no permissions and store nothing.</p>
+        <div class="choose-actions">
+          <button class="btn btn-primary" type="button" id="signin"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 1.5a10.5 10.5 0 0 0-3.3 20.5c.5.1.7-.2.7-.5v-1.9c-2.9.6-3.5-1.3-3.5-1.3-.5-1.2-1.2-1.5-1.2-1.5-1-.7.1-.6.1-.6 1 .1 1.6 1.1 1.6 1.1.9 1.6 2.5 1.2 3.1.9.1-.7.4-1.2.7-1.4-2.3-.3-4.8-1.2-4.8-5.2 0-1.1.4-2.1 1.1-2.8-.1-.3-.5-1.4.1-2.8 0 0 .9-.3 2.9 1.1a10 10 0 0 1 5.3 0c2-1.4 2.9-1.1 2.9-1.1.6 1.4.2 2.5.1 2.8.7.7 1.1 1.7 1.1 2.8 0 4-2.5 4.9-4.8 5.2.4.3.7 1 .7 1.9v2.9c0 .3.2.6.7.5A10.5 10.5 0 0 0 12 1.5z"/></svg>Sign in and search</button>
+          <a class="choose-alt" href="#how">Or ask your AI agent instead</a>
         </div>
       </section>
     </form>
@@ -914,7 +906,7 @@ async function runSearch(q) {
   const ctl = searchCtl = new AbortController();
   try {
     const res = await fetch("/api/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q }), signal: ctl.signal });
-    if (res.status === 401) { state.signedIn = false; go("choose"); return; }
+    if (res.status === 401) { state.signedIn = false; go("home"); showChoose(q); return; }
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -949,12 +941,12 @@ function route() {
   else { state.route = "home"; }
   state.hot = null;
   document.getElementById("sky").classList.toggle("compact", state.route !== "home");
-  document.getElementById("choose").hidden = h !== "choose";
+  if (state.route !== "home") document.getElementById("choose").hidden = true;
   document.getElementById("rising-h").textContent = { home: "Discover", loading: "Searching…", results: "Search results" }[state.route];
   document.title = { home: "earlydays", loading: "Searching | earlydays", results: "Results | earlydays" }[state.route];
   ({ home: renderHome, loading: renderLoading, results: renderResults })[state.route]();
   const target = document.getElementById(h);
-  if (["how", "rising", "choose"].includes(h) && target) { target.scrollIntoView({ block: "start" }); target.focus({ preventScroll: true }); }
+  if (["how", "rising"].includes(h) && target) { target.scrollIntoView({ block: "start" }); target.focus({ preventScroll: true }); }
 }
 
 const EXAMPLES = [
@@ -1084,8 +1076,15 @@ document.getElementById("search").addEventListener("submit", e => {
   if (q.length < 2) { document.getElementById("q").focus(); return; }
   state.query = q;
   if (state.signedIn) runSearch(q);
-  else go("choose");
+  else showChoose(q);
 });
+function showChoose(q) {
+  const card = document.getElementById("choose");
+  document.getElementById("choose-q").textContent = q;
+  card.hidden = false;
+  card.scrollIntoView({ block: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
+  document.getElementById("signin").focus({ preventScroll: true });
+}
 document.getElementById("signin").addEventListener("click", () => {
   const next = "/?q=" + encodeURIComponent(state.query || document.getElementById("q").value.trim());
   location.href = "/auth/login?next=" + encodeURIComponent(next);
