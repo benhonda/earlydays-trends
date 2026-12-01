@@ -85,9 +85,10 @@ Bun workspace, one folder per deployable. `[settled]` 2026-11-30
 
 The MCP Worker uses `@cloudflare/workers-oauth-provider` with GitHub as the upstream sign-in. `[settled]` 2026-11-30. Checked that day:
 - **Needs Workers Paid ($5/month).** The free plan allows 50 outbound calls per request; `find_rising` makes ~210. Paid allows 10,000.
-- **Cache in Workers KV,** keyed by repo and UTC day. The Cache API only works on custom domains, not `workers.dev`.
+- **Cache in Workers KV,** keyed by repo and UTC day. Chosen while the Worker was on `workers.dev`, where the Cache API doesn't work; kept on the custom domain because it's proven.
 - **GitHub token in the grant's encrypted props.** No scopes requested; GitHub OAuth App tokens don't expire, so the grant slides 30 days while in use. Revoking the app on GitHub kills access at once: tools then answer "reconnect".
-- Hosted on the owner's personal Cloudflare account, Workers Paid. `[settled]` 2026-11-30
+- Hosted on the owner's Cloudflare account, Workers Paid. `[settled]` 2026-11-30
+- Served at `https://mcp.earlydays.dev/mcp`. The bare `earlydays.dev` is kept for the web app; `days.dev` is reserved as a short link. `[settled]` 2026-12-01
 - Proven end to end locally on 2026-11-30: Claude Code in a VS Code dev container → consent page → GitHub sign-in → token → `find_rising` answered in 22 s, star histories cached in KV. The redirect back into the dev container worked.
 - `[open]`, lower priority: a sign-in path for clients that can't receive a browser redirect (plain SSH, CI). Accepting a raw GitHub token is outside the MCP auth spec; the usual answer is a key minted on our site after GitHub sign-in. Build only if someone hits it.
 
