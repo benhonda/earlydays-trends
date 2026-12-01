@@ -61,6 +61,8 @@ Each measured repo: name, url, description, topics, language, licence, archived,
 
 Server instructions should say: search is word matching, so crowded niches return adjacent repos; filter on descriptions, narrow phrasings, or name known tools in `measure_repos`.
 
+**Tool descriptions lead with when to use them, not what they do.** `[settled]` 2026-12-01. In claude.ai, "I'm looking for a private voice to text app" went to web search and never called earlydays: the descriptions only said what the tools return. They now name the trigger (someone choosing software, "best X", "alternatives to Y") and say to call before or alongside web search. Whether that is enough in each client is `[open]` until re-tested without mentioning earlydays.
+
 Flags (thresholds `[open]`, to be tuned on real examples):
 - `spiky`: most of the period's gain landed on 1–2 days
 - `thin-backing`: forks or contributors far below what the star count suggests
@@ -94,6 +96,14 @@ The MCP Worker uses `@cloudflare/workers-oauth-provider` with GitHub as the upst
 - `[open]`, lower priority: a sign-in path for clients that can't receive a browser redirect (plain SSH, CI). Accepting a raw GitHub token is outside the MCP auth spec; the usual answer is a key minted on our site after GitHub sign-in. Build only if someone hits it.
 
 The web app shows a few pre-built niches from cache without sign-in. Searching needs GitHub sign-in, so each search uses the visitor's own rate limits. `[settled]` 2026-11-30
+
+Web design, agreed 2026-12-01 (the approved mock-up is the reference; its source lives outside the repo until `web/` is built). `[settled]`
+- Landing: headline, an animated agent session showing earlydays answering a normal question, then "Add it to your agent" with a tab per app (Claude Code, Claude, Codex, Cursor, VS Code, other), then Discover.
+- Discover: one search box (the server expands the words into phrasings), and tabs of curated categories. Each category is a hand-picked repo list kept in the repo (`packages/engine/src/presets.ts`), measured daily, so no off-topic repos.
+- Every result carries 180 days of daily stars for the charts (engine option `dailyDays`), a shape label (new / taking off / peaked in <month> / steady) and the two-day-spike flag.
+- Signed-out search shows "Two ways to search": ask your agent, or sign in with GitHub.
+- Look: cartoon sky and grass, Grandstander display type with a ring-of-shadows outline, Nunito body, the rising-star logo (frameless next to the wordmark, flat sky tile alone).
+- `[open]` Pre-built categories need a GitHub token the server owns for the daily refresh. `[open]` Web sign-in needs its own GitHub OAuth App (one callback host per app).
 
 ## Open source hygiene
 
