@@ -337,13 +337,14 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
 .empty{padding:28px 0;font-weight:800;font-size:16px}
 
 /* loading */
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:20px 4px 18px 0;list-style:none;padding:0}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 4px 18px 0;list-style:none;padding:0}
 .steps li{padding:10px 12px 12px;font-weight:800;font-size:14.5px}
 .steps li b{display:block;font-family:var(--display);font-weight:var(--dw);font-size:24px;line-height:1.1;margin-top:2px}
 .steps li .st{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;width:auto;height:auto}
 .steps li.done .st{color:#2E7A1F}
 .steps li.now .st{color:var(--red2)}
 .steps li.wait{color:var(--ink2)}
+.steps li .note{display:block;min-height:1.3em;font-size:13px;font-weight:800;color:var(--ink2)}
 .pbar{height:16px;overflow:hidden;margin-top:8px}
 .pbar i{display:block;height:100%;width:var(--p);background:repeating-linear-gradient(-45deg,var(--yellow) 0 8px,#FFB23F 8px 16px);border-right:2.5px solid var(--ink);transition:width .4s;animation:slide 1s linear infinite;background-size:22.6px 22.6px}
 .pbar i.full{background:var(--grass);border-right:0;animation:none}
@@ -387,7 +388,6 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
 }
 @media (max-width:880px){
   .hero{grid-template-columns:minmax(0,1fr)}
-  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:640px){
   body{font-size:15px}
@@ -952,19 +952,18 @@ function paintSteps() {
   const el = document.getElementById("steps"); if (!el || !state.prog) return;
   const g = state.prog, found = g.found ?? 0;
   const rows = [
-    ["Searching GitHub", g.search[0], g.search[1]],
-    ["Repos found", found, found],
-    ["Reading star histories", g.history[0], g.history[1]],
-    ["Checking backing", g.backing[0], g.backing[1]],
+    ["Searching GitHub", g.search[0], g.search[1], found ? `${fmt(found)} repos matched` : ""],
+    ["Reading star histories", g.history[0], g.history[1], g.history[1] ? "the likeliest matches" : ""],
+    ["Checking backing", g.backing[0], g.backing[1], g.backing[1] ? "forks, contributors, watchers" : ""],
   ];
   document.getElementById("ldro").textContent = g.history[1] ? `Star histories read: ${g.history[0]} of ${g.history[1]}.` : "";
-  el.innerHTML = rows.map(([t, v, total], i) => {
+  el.innerHTML = rows.map(([t, v, total, note], i) => {
     const pct = total ? Math.round(v / total * 100) : 0;
     const prevDone = i === 0 || (rows[i - 1][2] > 0 && rows[i - 1][1] >= rows[i - 1][2]);
     const st = total > 0 && v >= total ? "done" : prevDone ? "now" : "wait";
     const label = { done: "Done", now: "Working", wait: "Waiting" }[st];
-    const num = i === 1 ? fmt(v) : `${fmt(v)}<small style="font-family:var(--text);font-size:15px;font-weight:900"> / ${total ? fmt(total) : "…"}</small>`;
-    return `<li class="l2 ${st === "now" ? "f-hl " : ""}${st}"><span class="st">${label}</span><br>${t}<b>${num}</b>${i === 1 ? `<span style="font-size:13px">repos matched</span>` : ""}<div class="pbar l3" role="progressbar" aria-label="${t}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${v}"><i class="${pct >= 100 ? "full" : pct === 0 ? "zero" : ""}" style="--p:${pct}%"></i></div></li>`;
+    const num = `${fmt(v)}<small style="font-family:var(--text);font-size:15px;font-weight:900"> / ${total ? fmt(total) : "…"}</small>`;
+    return `<li class="l2 ${st === "now" ? "f-hl " : ""}${st}"><span class="st">${label}</span><br>${t}<b>${num}</b><span class="note">${note}</span><div class="pbar l3" role="progressbar" aria-label="${t}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${v}"><i class="${pct >= 100 ? "full" : pct === 0 ? "zero" : ""}" style="--p:${pct}%"></i></div></li>`;
   }).join("");
 }
 function showSearchError(message) {
