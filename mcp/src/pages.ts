@@ -19,7 +19,6 @@ export type PageContent = {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 const fmt = (n: number) => n.toLocaleString("en-US");
-const short = (name: string) => name.split("/")[1] ?? name;
 const monthYear = (isoDay: string) => `${MONTHS[Number(isoDay.slice(5, 7)) - 1]} ${isoDay.slice(0, 4)}`;
 const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -30,7 +29,7 @@ export function ranked(results: ListedProject[], drop: ReadonlySet<string> = new
 function leaders(projects: ListedProject[]): string {
   return projects
     .slice(0, 3)
-    .map((p) => `${short(p.name)} (+${fmt(p.gained)})`)
+    .map((p) => `${p.name} (+${fmt(p.gained)})`)
     .join(", ");
 }
 
@@ -38,8 +37,8 @@ export function categoryPage(key: string, title: string, blurb: string, projects
   return {
     path: `/c/${key}`,
     title: `${title}: trending open source projects, ${monthYear(measuredOn)} | earlydays`,
-    description: `${projects.length} ${title.toLowerCase()} projects ranked by GitHub stars gained in the last 30 days, updated daily. Leading now: ${leaders(projects)}.`,
-    heading: `Trending ${title.toLowerCase()}`,
+    description: `${title}: ${projects.length} open source projects ranked by GitHub stars gained in the last 30 days, updated daily. Leading now: ${leaders(projects)}.`,
+    heading: `${title}: trending now`,
     intro: `${blurb} Ranked by GitHub stars gained in the last 30 days.`,
     projects,
     measuredOn,
