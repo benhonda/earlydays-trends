@@ -1,8 +1,9 @@
 import { PRESETS, createGitHub, expandQuery, findRising, measureRepos, type GitHub, type Progress } from "@earlydays/engine";
 import { z } from "zod";
-import { BACKGROUND_NEURON_CAP, DAILY_NEURON_CAP, offTopicResults } from "./ai";
+import { BACKGROUND_NEURON_CAP, DAILY_NEURON_CAP, checkResults } from "./ai";
 import { kvDailyCache } from "./cache";
 import { exchangeCode, githubUser } from "./github-oauth";
+import { categoryPage, ranked, renderPage, searchPage, sitemap } from "./pages";
 import { createPkcePair, getUpstreamAuthorizeUrl } from "./upstream-oauth";
 
 const DAILY_DAYS = 180;
@@ -12,13 +13,29 @@ const LOGIN_TTL = 600;
 const SNAPSHOT_KEY = "presets:snapshot";
 const SEARCH_PREFIX = "search:";
 const SEARCH_TTL = 90 * 86400;
-const NOINDEX = { "X-Robots-Tag": "noindex" };
 const REFRESH_PREFIX = "refresh:";
 const REFRESH_TTL = 2 * 86400;
 const REFRESH_PER_RUN = 10;
 const SEARCHES_PER_DAY = 30;
 const RESULTS_BEFORE_CHECK = 30;
-const SavedSearch = z.object({ query: z.string(), measuredAt: z.string() }).passthrough();
+const INDEX_PREFIX = "index:";
+const INDEX_MAX_AGE_DAYS = 7;
+const INDEX_MIN_PROJECTS = 10;
+const Listed = z.object({ name: z.string(), url: z.string(), description: z.string().nullable(), gained: z.number(), stars: z.number() }).passthrough();
+const SavedSearch = z
+  .object({
+    query: z.string(),
+    measuredAt: z.string(),
+    results: z.array(Listed).default([]),
+    offTopic: z.array(z.string()).default([]),
+    isCategory: z.boolean().nullable().optional(),
+  })
+  .passthrough();
+type SavedSearch = z.infer<typeof SavedSearch>;
+const Snapshot = z.object({
+  generatedAt: z.string(),
+  presets: z.array(z.object({ key: z.string(), title: z.string(), blurb: z.string(), period: z.object({ to: z.string() }), results: z.array(Listed) })),
+});
 
 const Session = z.object({ githubToken: z.string().min(1), login: z.string() });
 const Login = z.object({ verifier: z.string(), next: z.string() });
@@ -47,6 +64,10 @@ export async function handleWeb(req: Request, env: Env, ctx: ExecutionContext): 
       return callback(req, url, env);
     case "POST /auth/logout":
       return logout(req, env);
+    case "GET /":
+      return homePage(req, env);
+    case "GET /sitemap.xml":
+      return siteMap(env);
   }
   const savedPath = url.pathname.match(/^\/api\/s\/([a-z0-9-]{1,80})$/);
   if (req.method === "GET" && savedPath) {
@@ -57,13 +78,59 @@ export async function handleWeb(req: Request, env: Env, ctx: ExecutionContext): 
     if (refreshing) await env.CACHE_KV.put(`${REFRESH_PREFIX}${slug}`, "1", { expirationTtl: REFRESH_TTL });
     return json({ ...saved.data, refreshing });
   }
-  if (req.method === "GET" && /^\/s\/[a-z0-9-]{1,80}$/.test(url.pathname)) {
-    const page = await env.ASSETS.fetch(new Request(new URL("/", url), req));
+  const searchPath = url.pathname.match(/^\/s\/([a-z0-9-]{1,80})$/);
+  if (req.method === "GET" && searchPath?.[1]) return savedSearchPage(req, env, searchPath[1]);
+  const categoryPath = url.pathname.match(/^\/c\/([a-z0-9-]{1,80})$/);
+  if (req.method === "GET" && categoryPath?.[1]) return categoryPageFor(req, env, categoryPath[1]);
+  return env.ASSETS.fetch(req);
+}
+
+const shell = (req: Request, env: Env) => env.ASSETS.fetch(new Request(new URL("/", req.url), req));
+
+async function pageSnapshot(env: Env) {
+  const parsed = Snapshot.safeParse(await presetsSnapshot(env).catch(() => null));
+  return parsed.success ? parsed.data : null;
+}
+
+const categoryContent = (p: z.infer<typeof Snapshot>["presets"][number]) => categoryPage(p.key, p.title, p.blurb, ranked(p.results), p.period.to);
+
+async function homePage(req: Request, env: Env): Promise<Response> {
+  const snapshot = await pageSnapshot(env);
+  return renderPage(await shell(req, env), null, snapshot?.presets.map(categoryContent) ?? []);
+}
+
+async function categoryPageFor(req: Request, env: Env, key: string): Promise<Response> {
+  const preset = (await pageSnapshot(env))?.presets.find((p) => p.key === key);
+  if (!preset) return env.ASSETS.fetch(new Request(new URL("/404", req.url), req));
+  return renderPage(await shell(req, env), categoryContent(preset));
+}
+
+async function savedSearchPage(req: Request, env: Env, slug: string): Promise<Response> {
+  const saved = SavedSearch.safeParse(await env.CACHE_KV.get(`${SEARCH_PREFIX}${slug}`, "json"));
+  if (!saved.success) {
+    const page = await shell(req, env);
     const headers = new Headers(page.headers);
-    headers.set("X-Robots-Tag", NOINDEX["X-Robots-Tag"]);
+    headers.set("X-Robots-Tag", "noindex");
     return new Response(page.body, { status: page.status, headers });
   }
-  return env.ASSETS.fetch(req);
+  const s = saved.data;
+  return renderPage(await shell(req, env), searchPage(slug, s.query, ranked(s.results, new Set(s.offTopic)), s.measuredAt.slice(0, 10), isIndexable(s)));
+}
+
+function isIndexable(s: SavedSearch): boolean {
+  const ageDays = (Date.now() - Date.parse(s.measuredAt)) / 86400000;
+  return s.isCategory === true && ageDays <= INDEX_MAX_AGE_DAYS && ranked(s.results, new Set(s.offTopic)).length >= INDEX_MIN_PROJECTS;
+}
+
+async function siteMap(env: Env): Promise<Response> {
+  const snapshot = await pageSnapshot(env);
+  const today = new Date().toISOString().slice(0, 10);
+  const { keys } = await env.CACHE_KV.list({ prefix: INDEX_PREFIX, limit: 1000 });
+  return sitemap([
+    { path: "/", lastmod: snapshot?.generatedAt.slice(0, 10) ?? today },
+    ...PRESETS.map((p) => ({ path: `/c/${p.key}`, lastmod: snapshot?.generatedAt.slice(0, 10) ?? today })),
+    ...keys.map((k) => ({ path: `/s/${k.name.slice(INDEX_PREFIX.length)}`, lastmod: String((k.metadata as { measuredOn?: string } | null)?.measuredOn ?? today) })),
+  ]);
 }
 
 export function searchSlug(query: string): string {
@@ -95,10 +162,18 @@ export async function refreshSavedSearches(env: Env): Promise<void> {
 async function measureAndSave(env: Env, github: GitHub, query: string, aiCap: number, onProgress?: (p: Progress) => void) {
   const queries = expandQuery(query);
   const result = await findRising(github, { queries, period: "month", limit: RESULTS_BEFORE_CHECK }, new Date(), { dailyDays: DAILY_DAYS, onProgress });
-  const offTopic = await offTopicResults(env, query, result.results, aiCap);
+  const { offTopic, isCategory } = await checkResults(env, query, result.results, aiCap);
   const slug = searchSlug(query);
-  const saved = { type: "result", query, slug, measuredAt: new Date().toISOString(), queries, offTopic, ...result };
-  if (slug) await env.CACHE_KV.put(`${SEARCH_PREFIX}${slug}`, JSON.stringify(saved), { expirationTtl: SEARCH_TTL });
+  const measuredAt = new Date().toISOString();
+  const saved = { type: "result", query, slug, measuredAt, queries, offTopic, isCategory, ...result };
+  if (!slug) return saved;
+  await env.CACHE_KV.put(`${SEARCH_PREFIX}${slug}`, JSON.stringify(saved), { expirationTtl: SEARCH_TTL });
+  const check = SavedSearch.safeParse(saved);
+  if (check.success && isIndexable(check.data)) {
+    await env.CACHE_KV.put(`${INDEX_PREFIX}${slug}`, "1", { expirationTtl: INDEX_MAX_AGE_DAYS * 86400, metadata: { measuredOn: measuredAt.slice(0, 10) } });
+  } else {
+    await env.CACHE_KV.delete(`${INDEX_PREFIX}${slug}`);
+  }
   return saved;
 }
 

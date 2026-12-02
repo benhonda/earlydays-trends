@@ -1,6 +1,6 @@
 export const PRESETS = [
   {
-    key: "speech",
+    key: "local-speech-to-text",
     title: "Local speech-to-text",
     blurb: "Dictation and transcription apps that run on your own computer.",
     repos: [
@@ -15,7 +15,7 @@ export const PRESETS = [
     ],
   },
   {
-    key: "agents",
+    key: "terminal-coding-agents",
     title: "Terminal coding agents",
     blurb: "AI agents that write code from your terminal.",
     repos: [
@@ -29,7 +29,7 @@ export const PRESETS = [
     ],
   },
   {
-    key: "notes",
+    key: "self-hosted-notes",
     title: "Self-hosted notes",
     blurb: "Note-taking and knowledge apps you can run yourself.",
     repos: [
@@ -43,7 +43,7 @@ export const PRESETS = [
     ],
   },
   {
-    key: "orms",
+    key: "typescript-orms",
     title: "TypeScript ORMs",
     blurb: "Libraries for talking to SQL databases from TypeScript.",
     repos: [

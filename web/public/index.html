@@ -237,6 +237,11 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
 
 /* board */
 .board{position:relative;padding:22px clamp(14px,2.4vw,32px) 26px}
+.ssr + .ssr{margin-top:22px}
+.ssr h3{margin:0;font-family:var(--display);font-weight:var(--dw);font-size:clamp(24px,2.6vw,34px)}
+.ssr h3 a{color:inherit}
+.ssr-list{margin:14px 0;padding-left:1.4em;display:grid;gap:8px;font-weight:700;font-size:15px}
+.ssr-list a{font-weight:900;color:var(--ink)}
 .bhead{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:flex-end;justify-content:space-between}
 .bhead h3{margin:0;font-family:var(--display);font-weight:var(--dw);font-size:clamp(26px,2.8vw,38px);line-height:1.05}
 .bhead .blurb{margin:4px 0 0;font-weight:800;font-size:16px;max-width:60ch}
@@ -390,7 +395,7 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
 
 /* footer: ink surface, text links only */
 .foot{position:relative;background:var(--ink);color:var(--onink);padding:40px var(--gut) 28px;border-top:6px solid var(--grass2)}
-.fin{max-width:1280px;margin-inline:auto;display:grid;grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr));gap:28px 40px}
+.fin{max-width:1280px;margin-inline:auto;display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:28px 40px}
 .fbrand p{margin:12px 0 0;font-weight:800;font-size:16px;max-width:30ch}
 .foot .wordmark{text-shadow:none;color:#fff}
 .fcol{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
@@ -562,6 +567,9 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
       <a class="tlink" href="#rising">Discover</a>
       <a class="tlink" href="#rising">Search</a>
     </nav>
+    <nav class="fcol" id="foot-cats" aria-labelledby="f-cat">
+      <h2 id="f-cat">Categories</h2>
+    </nav>
     <nav class="fcol" aria-labelledby="f-os">
       <h2 id="f-os">Open source</h2>
       <a class="tlink" href="https://github.com/benhonda/earlydays-trends"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.5a10.5 10.5 0 0 0-3.3 20.5c.5.1.7-.2.7-.5v-1.9c-2.9.6-3.5-1.3-3.5-1.3-.5-1.2-1.2-1.5-1.2-1.5-1-.7.1-.6.1-.6 1 .1 1.6 1.1 1.6 1.1.9 1.6 2.5 1.2 3.1.9.1-.7.4-1.2.7-1.4-2.3-.3-4.8-1.2-4.8-5.2 0-1.1.4-2.1 1.1-2.8-.1-.3-.5-1.4.1-2.8 0 0 .9-.3 2.9 1.1a10 10 0 0 1 5.3 0c2-1.4 2.9-1.1 2.9-1.1.6 1.4.2 2.5.1 2.8.7.7 1.1 1.7 1.1 2.8 0 4-2.5 4.9-4.8 5.2.4.3.7 1 .7 1.9v2.9c0 .3.2.6.7.5A10.5 10.5 0 0 0 12 1.5z"/></svg>Source code</a>
@@ -676,7 +684,7 @@ const isNewRepo = r => TODAY - Date.parse(r.createdAt) <= 365 * DAY;
 
 const SERIES = ["#2a78d6","#eb6834","#1baf7a","#eda100","#e87ba4","#008300","#6250d6","#e34948"];
 const INK = "#1B1A33";
-const TABS = [["speech","Local speech-to-text"],["agents","Terminal coding agents"],["notes","Self-hosted notes"],["orms","TypeScript ORMs"]];
+const tabs = () => Object.entries(PRESETS).map(([k, p]) => [k, p.title]);
 const WEEKS = 25, W0 = 180 - WEEKS * 7;
 const SHOWN_RESULTS = 20;
 const fmt = n => n.toLocaleString("en-US");
@@ -689,7 +697,7 @@ const MONTH_NAMES = ["January","February","March","April","May","June","July","A
 const windowX = (n, width) => Math.max(0, (180 - n - W0) / 7 / (WEEKS - 1) * width);
 const looksBought = (r, n) => twoDayShare(r, n) >= 0.6;
 
-const state = { query: "", result: null, prog: null, error: null, route: "home", tab: "speech", period: 30, scale: "own", cls: "all", hidden: new Set(), hot: null, signedIn: false, flow: false, tip: false, ex: 0 };
+const state = { query: "", result: null, prog: null, error: null, route: "home", tab: "", period: 30, scale: "own", cls: "all", hidden: new Set(), hot: null, signedIn: false, flow: false, tip: false, ex: 0 };
 
 const SHAPE_ICON = {
   taking: '<svg viewBox="0 0 24 16" aria-hidden="true"><path d="M2 13h7l4-2 8-9" fill="none" stroke="#1B1A33" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 2h5v5" fill="none" stroke="#1B1A33" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -997,7 +1005,7 @@ function renderHome() {
   const p = PRESETS[state.tab];
   main.innerHTML = `
     <h3 class="browse" id="browse-h">Or browse a category</h3>
-    <div class="tabs" role="tablist" aria-labelledby="browse-h">${TABS.map(([k, t]) => `<button class="tab" role="tab" id="tab-${k}" aria-controls="panel" aria-selected="${k === state.tab}" tabindex="${k === state.tab ? 0 : -1}" type="button">${t}<small>${PRESETS[k].repos.length} projects</small></button>`).join("")}</div>
+    <div class="tabs" role="tablist" aria-labelledby="browse-h">${tabs().map(([k, t]) => `<button class="tab" role="tab" id="tab-${k}" aria-controls="panel" aria-selected="${k === state.tab}" tabindex="${k === state.tab ? 0 : -1}" type="button">${t}<small>${PRESETS[k].repos.length} projects</small></button>`).join("")}</div>
     <section class="board l1" id="panel" role="tabpanel" aria-labelledby="tab-${state.tab}">${boardHTML(p, { title: esc(p.title), blurb: esc(p.blurb) })}</section>`;
   drawChart(p);
 }
@@ -1138,19 +1146,23 @@ async function openSaved(slug, pending) {
 }
 
 function go(hash) { if (location.hash !== "#" + hash) location.hash = hash; else route(); }
+const CATEGORY_PATH = /^\/c\/([a-z0-9-]{1,80})$/;
 function route() {
   const h = (location.hash || "#home").slice(1);
-  const tabKey = h.startsWith("tab-") ? h.slice(4) : null;
-  if (tabKey && PRESETS[tabKey]) { state.route = "home"; state.tab = tabKey; }
-  else if ((h === "loading" && state.query) || (h === "results" && state.result)) state.route = h;
-  else { state.route = "home"; }
+  const pathCategory = location.pathname.match(CATEGORY_PATH)?.[1];
+  if ((h === "loading" && state.query) || (h === "results" && state.result)) state.route = h;
+  else { state.route = "home"; if (PRESETS[pathCategory]) state.tab = pathCategory; }
   state.hot = null;
-  if (state.route !== "results" && location.pathname !== "/") { history.replaceState(null, "", "/" + location.hash); shownPath = "/"; }
+  const homePath = location.pathname === "/" || (pathCategory && pathCategory === state.tab);
+  if (state.route === "loading" || (state.route === "home" && !homePath)) { history.replaceState(null, "", "/" + location.hash); shownPath = "/"; }
   document.getElementById("sky").classList.toggle("compact", state.route !== "home");
   document.documentElement.classList.remove("saved-view");
   if (state.route !== "home") document.getElementById("choose").close();
   document.getElementById("rising-h").textContent = { home: "Discover", loading: "Searching…", results: "Search results" }[state.route];
-  document.title = { home: "earlydays", loading: "Searching | earlydays", results: "Results | earlydays" }[state.route];
+  document.title = state.route === "results" ? `${state.query.charAt(0).toUpperCase() + state.query.slice(1)}: trending open source projects | earlydays`
+    : state.route === "loading" ? "Searching | earlydays"
+    : location.pathname.startsWith("/c/") ? `${PRESETS[state.tab].title}: trending open source projects | earlydays`
+    : "earlydays: the open source tools builders are reaching for";
   ({ home: renderHome, loading: renderLoading, results: renderResults })[state.route]();
   pageView();
   const target = document.getElementById(h);
@@ -1345,18 +1357,18 @@ function rerender() { const y = scrollY; ({ home: renderHome, loading: renderLoa
 function refocus(sel) { const y = scrollY; rerender(); document.querySelector(sel)?.focus({ preventScroll: true }); scrollTo(0, y); }
 function selectTab(k, focus) {
   state.tab = k; state.hot = null;
-  history.replaceState(null, "", "#tab-" + k);
+  history.replaceState(null, "", "/c/" + k); shownPath = "/c/" + k; document.title = `${PRESETS[k].title}: trending open source projects | earlydays`;
   rerender();
   if (focus) document.getElementById("tab-" + k).focus({ preventScroll: true });
 }
 main.addEventListener("keydown", e => {
   const t = e.target;
   if (t.classList.contains("tab")) {
-    const i = TABS.findIndex(([k]) => "tab-" + k === t.id);
+    const list = tabs(), i = list.findIndex(([k]) => "tab-" + k === t.id);
     let j = null;
-    if (e.key === "ArrowRight") j = (i + 1) % TABS.length; else if (e.key === "ArrowLeft") j = (i - 1 + TABS.length) % TABS.length;
-    else if (e.key === "Home") j = 0; else if (e.key === "End") j = TABS.length - 1;
-    if (j !== null) { e.preventDefault(); selectTab(TABS[j][0], true); }
+    if (e.key === "ArrowRight") j = (i + 1) % list.length; else if (e.key === "ArrowLeft") j = (i - 1 + list.length) % list.length;
+    else if (e.key === "Home") j = 0; else if (e.key === "End") j = list.length - 1;
+    if (j !== null) { e.preventDefault(); selectTab(list[j][0], true); }
   }
   if (t.id === "plot" && chartCtx) {
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
@@ -1417,7 +1429,7 @@ async function boot() {
     document.getElementById("sky").classList.add("compact");
     document.getElementById("rising-h").textContent = "Search results";
   }
-  main.innerHTML = `<p class="empty">${savedSlug ? "Loading this search…" : "Loading today's numbers…"}</p>`;
+  if (!main.querySelector(".ssr")) main.innerHTML = `<p class="empty">${savedSlug ? "Loading this search…" : "Loading today's numbers…"}</p>`;
   try {
     const [data, me] = await Promise.all([
       fetch("/api/presets").then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
@@ -1425,6 +1437,8 @@ async function boot() {
     ]);
     state.signedIn = !!me?.login;
     for (const p of data.presets) PRESETS[p.key] = toPreset(p.title, p.blurb, p.period, p.results, data.dailyDays);
+    const pathCategory = location.pathname.match(CATEGORY_PATH)?.[1];
+    state.tab = PRESETS[pathCategory] ? pathCategory : data.presets[0].key;
   } catch (e) {
     main.innerHTML = `<p class="empty" role="alert">Couldn't load today's numbers (${esc(e.message)}). Refresh to try again.</p>`;
     return;
@@ -1439,6 +1453,7 @@ async function boot() {
     if (state.signedIn) return runSearch(q);
   }
   route();
+  if (CATEGORY_PATH.test(location.pathname) && !location.hash) document.getElementById("rising").scrollIntoView({ block: "start" });
 }
 boot();
 </script>
