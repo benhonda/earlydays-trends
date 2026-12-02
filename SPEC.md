@@ -1,4 +1,4 @@
-> **Status: EXPLORING** · 2026-11-30 · provisional
+> **Status: EXPLORING** · 2026-12-02 · provisional
 > Records our thinking as of the date above — NOT a contract. Before acting on anything
 > here, confirm it still matches the current goal. When it conflicts with where we're
 > actually headed now, the current goal wins: flag the conflict, don't silently obey.
@@ -61,7 +61,9 @@ Each measured repo: name, url, description, topics, language, licence, archived,
 
 Server instructions should say: search is word matching, so crowded niches return adjacent repos; filter on descriptions, narrow phrasings, or name known tools in `measure_repos`.
 
-**Tool descriptions lead with when to use them, not what they do.** `[settled]` 2026-12-01. In claude.ai, "I'm looking for a private voice to text app" went to web search and never called earlydays: the descriptions only said what the tools return. They now name the trigger (someone choosing software, "best X", "alternatives to Y") and say to call before or alongside web search. Whether that is enough in each client is `[open]` until re-tested without mentioning earlydays.
+**Tool descriptions lead with when to use them, not what they do.** `[settled]` 2026-12-01. They name the trigger (someone looking for software, "best X", "alternatives to Y") and the main tool is `find_software`. On their own they were not enough: claude.ai loaded the tools and still used web search (checked in the Worker logs, 2026-12-01).
+
+**A skill is what makes agents use it unprompted.** `[settled]` 2026-12-01. The repo is a plugin marketplace (`.claude-plugin/marketplace.json`) listing one plugin, `plugin/`: the connector (`plugin/.mcp.json`) plus the `find-software` skill. Installed from `benhonda/earlydays-trends`, claude.ai called `find_software` and `measure_repos` for "private voice to text app" without being told. Apps without skills get a one-line rule to paste on earlydays.dev. Listing the plugin in Anthropic's directory is `[open]`.
 
 Flags (thresholds `[open]`, to be tuned on real examples):
 - `spiky`: most of the period's gain landed on 1–2 days
@@ -101,7 +103,11 @@ Web design, agreed 2026-12-01 (the approved mock-up is the reference; its source
 - Landing: headline, an animated agent session showing earlydays answering a normal question, then "Add it to your agent" with a tab per app (Claude Code, Claude, Codex, Cursor, VS Code, other), then Discover.
 - Discover: one search box (the server expands the words into phrasings), and tabs of curated categories. Each category is a hand-picked repo list kept in the repo (`packages/engine/src/presets.ts`), measured daily, so no off-topic repos.
 - Every result carries 180 days of daily stars for the charts (engine option `dailyDays`), a shape label (new / taking off / peaked in <month> / steady) and the two-day-spike flag.
-- Signed-out search shows "Two ways to search": ask your agent, or sign in with GitHub.
+- Signed-out search opens a dialog: sign in and search, or ask your agent.
+- `[settled]` 2026-12-02 Every finished search is saved at `/s/<search>` (KV, 90 days, `noindex`) and opens without sign-in. Opening one measured before today queues it; an hourly cron re-measures up to 10 queued searches with `GITHUB_SERVER_TOKEN` (`mcp/src/web.ts` `refreshSavedSearches`). Each GitHub account gets 30 searches a day.
+- `[settled]` 2026-12-02 Off-topic results are set aside, not hidden: Workers AI (Llama 3.3 70B) reads each search's final 30 results and flags clear mismatches, shown in a collapsed list with "Put it back" (`mcp/src/ai.ts`). Spend stays inside the free allowance: a KV counter of reported neurons stops AI at 9,000 a day, 5,000 for background refreshes. Smaller models and embeddings were tried on all 150 candidates and dropped real matches.
+- `[settled]` 2026-12-02 Website analytics: silo-analytics (CDN v2.2.1, write key `earlydaysdev`), page views plus the events in the `track` object in `web/public/index.html`. No identify, no usernames. MCP usage is the `[tool]` lines in the Worker logs.
+- `[settled]` 2026-12-02 Crawlers: our `web/public/robots.txt` allows everything but `/api/` and `/auth/`; Cloudflare's managed robots.txt and its AI training and AI assistant rules are off for the zone. `llms.txt`, `sitemap.xml`, Open Graph tags and `og.png` are in `web/public/`.
 - Look: cartoon sky and grass, Grandstander display type with a ring-of-shadows outline, Nunito body, the rising-star logo (frameless next to the wordmark, flat sky tile alone).
 - `[settled]` Pre-built categories refresh daily (cron, `mcp/src/web.ts` `refreshPresets`) with `GITHUB_SERVER_TOKEN`, a fine-grained token with no permissions. `[settled]` Web sign-in reuses the MCP's GitHub OAuth App with a second redirect URI, `https://earlydays.dev/auth/callback`; sessions live in `CACHE_KV` behind an HttpOnly cookie.
 
