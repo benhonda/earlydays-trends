@@ -576,6 +576,52 @@ h1 em{font-style:normal;white-space:nowrap;color:var(--yellow)}
 </footer>
 
 <script>
+/* ---------- analytics: the tracking plan (every event is defined here, and only here) ---------- */
+const SILO_WRITE_KEY = "";
+let silo = null;
+const siloQueue = [];
+function startSilo() {
+  if (!SILO_WRITE_KEY || !window.SiloAnalytics) return;
+  silo = SiloAnalytics.AnalyticsBrowser.load({ writeKey: SILO_WRITE_KEY });
+  siloQueue.splice(0).forEach(fn => fn(silo));
+}
+const withSilo = fn => (silo ? fn(silo) : siloQueue.push(fn));
+if (SILO_WRITE_KEY) document.head.append(Object.assign(document.createElement("script"), { src: "https://cdn.silo.adpharm.digital/lib/v2.2.1/silo-analytics.min.js", async: true, onload: startSilo }));
+let lastPage = "";
+function pageView() {
+  const key = location.pathname + "|" + state.route;
+  if (key === lastPage) return;
+  lastPage = key;
+  const name = { home: "Home", loading: "Searching", results: "Search Results" }[state.route];
+  withSilo(a => a.ready(() => a.page(name)));
+}
+const send = (event, props) => withSilo(a => a.track(event, props));
+const track = {
+  /** A signed-in search began. */
+  searchStarted: query => send("Search Started", { query }),
+  /** Results arrived and were saved at /s/<slug>. */
+  searchCompleted: p => send("Search Completed", p),
+  /** The search stopped: the daily limit or an error. */
+  searchFailed: (query, reason) => send("Search Failed", { query, reason }),
+  /** A signed-out visitor searched and saw the sign-in dialog. */
+  signInPrompted: query => send("Sign In Prompted", { query }),
+  /** They chose "Sign in and search". */
+  signInStarted: query => send("Sign In Started", { query }),
+  /** A shared /s/<slug> link was opened. */
+  savedSearchOpened: p => send("Saved Search Opened", p),
+  /** "Copy link" on a search result. */
+  searchLinkCopied: slug => send("Search Link Copied", { slug }),
+  /** A home page category tab was picked. */
+  categoryViewed: category => send("Category Viewed", { category }),
+  /** A setup command or the server URL was copied. */
+  setupCommandCopied: app => send("Setup Command Copied", { app }),
+  /** A click through to a project on GitHub. */
+  projectOpened: p => send("Project Opened", p),
+  /** The × on a result row. */
+  resultHidden: (repo, query) => send("Result Hidden", { repo, query }),
+  /** "Put it back" on a result the AI set aside. */
+  offTopicResultRestored: (repo, query) => send("Off-Topic Result Restored", { repo, query }),
+};
 /* Outlined display text: a ring of solid shadows (no text-stroke, which seams on overlapping glyph contours) plus a soft tone shadow offset 2px. */
 (function () {
   const INK = "#1B1A33";
@@ -1002,6 +1048,7 @@ function paintSteps() {
   }).join("");
 }
 function showSearchError(message) {
+  track.searchFailed(state.query, /searches today/.test(message) ? "daily_limit" : "error");
   const eta = document.getElementById("eta");
   if (!eta) return;
   eta.innerHTML = `<span role="alert">The search stopped: ${esc(message)}</span><button class="btn btn-secondary" type="button" id="retry">Try again</button><button class="btn btn-quiet" type="button" id="cancel">Back</button>`;
@@ -1019,7 +1066,9 @@ function toPreset(title, blurb, period, results, dailyDays) {
   };
 }
 let searchCtl = null;
+let searchStartedAt = 0;
 async function runSearch(q) {
+  track.searchStarted(q); searchStartedAt = Date.now();
   state.query = q; state.result = null; state.hidden.clear();
   state.prog = { search: [0, 0], found: 0, history: [0, 0], backing: [0, 0] };
   go("loading");
@@ -1048,6 +1097,8 @@ function onSearchEvent(ev) {
     if (ev.found !== undefined) state.prog.found = ev.found;
     paintSteps();
   } else if (ev.type === "result") {
+    const setAside = (ev.offTopic ?? []).length;
+    track.searchCompleted({ query: ev.query, slug: ev.slug, projects_shown: Math.min(SHOWN_RESULTS, ev.results.length - setAside), set_aside: setAside, matches_found: ev.candidatesFound, duration_ms: Date.now() - searchStartedAt });
     showSaved(ev, true);
   } else if (ev.type === "error") showSearchError(ev.message);
 }
@@ -1072,7 +1123,11 @@ function savedHTML(p) {
 }
 async function openSaved(slug, pending) {
   const res = await (pending ?? fetch(`/api/s/${slug}`).catch(() => null));
-  if (res?.ok) return showSaved(await res.json(), false);
+  if (res?.ok) {
+    const saved = await res.json();
+    track.savedSearchOpened({ slug, days_old: Math.floor((Date.now() - Date.parse(saved.measuredAt)) / DAY), refreshing: !!saved.refreshing });
+    return showSaved(saved, false);
+  }
   const q = slug.replace(/-/g, " ");
   history.replaceState(null, "", "/#rising"); shownPath = "/";
   document.getElementById("q").value = q;
@@ -1097,6 +1152,7 @@ function route() {
   document.getElementById("rising-h").textContent = { home: "Discover", loading: "Searching…", results: "Search results" }[state.route];
   document.title = { home: "earlydays", loading: "Searching | earlydays", results: "Results | earlydays" }[state.route];
   ({ home: renderHome, loading: renderLoading, results: renderResults })[state.route]();
+  pageView();
   const target = document.getElementById(h);
   if (["how", "rising"].includes(h) && target) { target.scrollIntoView({ block: "start" }); target.focus({ preventScroll: true }); }
 }
@@ -1196,7 +1252,9 @@ const CLIENTS = [
     { title: "Add a remote server", text: "In your app's MCP settings, add a remote (HTTP) server with the URL below." },
     SIGNIN, RULE("your agent's rules or instructions")] },
 ];
+let shownClient = "claude-code";
 function showClient(key) {
+  shownClient = key;
   const c = CLIENTS.find(x => x.key === key);
   document.getElementById("apps").innerHTML = CLIENTS.map(x => `<button type="button" class="btn btn-quiet btn-pill btn-sm" data-app="${x.key}" aria-pressed="${x.key === key}">${ICONS[x.icon]}${x.label}</button>`).join("");
   document.getElementById("ssteps").innerHTML = c.steps.map((s, i) => `<li${s.code && s.code.includes("\n") ? ' class="wide"' : ""}>
@@ -1214,6 +1272,7 @@ document.getElementById("apps").addEventListener("click", e => {
 showClient("claude-code");
 document.getElementById("how").addEventListener("click", async e => {
   const b = e.target.closest("button[data-copy]"); if (!b) return;
+  track.setupCommandCopied(b.closest("#ssteps") ? shownClient : "any");
   let ok = false;
   try { await navigator.clipboard.writeText(b.dataset.copy); ok = true; } catch (_) {
     const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
@@ -1231,6 +1290,7 @@ document.getElementById("search").addEventListener("submit", e => {
   else showChoose(q);
 });
 function showChoose(q) {
+  track.signInPrompted(q);
   const card = document.getElementById("choose");
   document.getElementById("choose-q").textContent = q;
   if (!card.open) card.showModal();
@@ -1240,6 +1300,7 @@ document.getElementById("choose-close").addEventListener("click", () => document
 document.getElementById("choose").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 document.querySelector("#choose .choose-alt").addEventListener("click", () => document.getElementById("choose").close());
 document.getElementById("signin").addEventListener("click", () => {
+  track.signInStarted(state.query || document.getElementById("q").value.trim());
   const next = "/?q=" + encodeURIComponent(state.query || document.getElementById("q").value.trim());
   location.href = "/auth/login?next=" + encodeURIComponent(next);
 });
@@ -1250,6 +1311,12 @@ document.getElementById("try").addEventListener("click", e => {
 });
 
 main.addEventListener("click", e => {
+  const link = e.target.closest('a[href^="https://github.com/"]');
+  if (link) {
+    const row = link.closest(".row"), card = link.closest(".tcard"), off = link.closest(".offtopic");
+    const repo = new URL(link.href).pathname.slice(1).split("/").slice(0, 2).join("/");
+    track.projectOpened({ repo, rank: row ? Number(row.querySelector(".rk")?.textContent) || null : null, list: state.route === "results" ? "search" : "category", source: row ? "ranked_list" : card ? "trending_card" : off ? "set_aside" : "other", query: state.route === "results" ? state.query : null, category: state.route === "home" ? state.tab : null });
+  }
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.set) {
     const k = t.dataset.set; state[k] = k === "period" ? Number(t.dataset.val) : t.dataset.val;
@@ -1257,20 +1324,22 @@ main.addEventListener("click", e => {
   } else if (t.dataset.hot) { setHot(t.dataset.hot); }
   else if (t.id === "qbtn") { state.tip = !state.tip; refocus("#qbtn"); }
   else if (t.dataset.hide) {
+    track.resultHidden(t.dataset.hide, state.query);
     const rows = [...document.querySelectorAll(".row")]; const i = rows.findIndex(r => r.dataset.name === t.dataset.hide);
     state.hidden.add(t.dataset.hide); rerender();
     const nx = document.querySelectorAll(".row .x"); (nx[Math.min(i, nx.length - 1)] || document.getElementById("unhide"))?.focus();
-  } else if (t.dataset.putback) { state.result.offTopic.delete(t.dataset.putback); rerender(); refocus("#plot"); }
+  } else if (t.dataset.putback) { track.offTopicResultRestored(t.dataset.putback, state.query); state.result.offTopic.delete(t.dataset.putback); rerender(); refocus("#plot"); }
   else if (t.id === "unhide") { state.hidden.clear(); rerender(); refocus("#plot"); }
   else if (t.id === "cancel") { searchCtl?.abort(); go("home"); }
   else if (t.id === "retry" || t.id === "rerun") {
     if (state.signedIn) runSearch(state.query); else showChoose(state.query);
   }
   else if (t.id === "share") {
+    track.searchLinkCopied(state.result.slug);
     const link = `${location.origin}/s/${state.result.slug}`;
     navigator.clipboard.writeText(link).then(() => { document.getElementById("shared").textContent = "Link copied"; }, () => { document.getElementById("shared").textContent = link; });
   }
-  else if (t.classList.contains("tab")) selectTab(t.id.slice(4), false);
+  else if (t.classList.contains("tab")) { selectTab(t.id.slice(4), false); track.categoryViewed(t.id.slice(4)); }
 });
 function rerender() { const y = scrollY; ({ home: renderHome, loading: renderLoading, results: renderResults })[state.route](); scrollTo(0, y); }
 function refocus(sel) { const y = scrollY; rerender(); document.querySelector(sel)?.focus({ preventScroll: true }); scrollTo(0, y); }
