@@ -6,10 +6,10 @@ import {
   type OAuthHelpers,
 } from "@cloudflare/workers-oauth-provider";
 import { z } from "zod";
-import { exchangeCode, githubUser } from "./github-oauth";
+import { signIn } from "./github-oauth";
 import { createPkcePair, getUpstreamAuthorizeUrl } from "./upstream-oauth";
 
-export const Props = z.object({ githubToken: z.string().min(1), login: z.string() });
+export const Props = z.object({ userId: z.string().min(1), login: z.string() });
 export type Props = z.infer<typeof Props>;
 
 declare global {
@@ -89,14 +89,13 @@ async function callback(req: Request, env: Env) {
     return new Response(null, { status: 302, headers });
   }
 
-  const githubToken = await exchangeCode(env, params.get("code"), UpstreamData.parse(data).verifier, new URL("/callback", req.url).href);
-  const user = await githubUser(githubToken);
+  const user = await signIn(env, params.get("code"), UpstreamData.parse(data).verifier, new URL("/callback", req.url).href);
   console.log(`[auth] OK github:${user.login}`);
 
-  const props: Props = { githubToken, login: user.login };
+  const props: Props = { userId: String(user.id), login: user.login };
   const { redirectTo } = await oauth.completeAuthorization({
     request: original,
-    userId: String(user.id),
+    userId: props.userId,
     metadata: { login: user.login },
     scope: original.scope,
     props,

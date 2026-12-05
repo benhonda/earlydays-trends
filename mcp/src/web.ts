@@ -2,7 +2,7 @@ import { PRESETS, createGitHub, expandQuery, findRising, measureRepos, type GitH
 import { z } from "zod";
 import { BACKGROUND_NEURON_CAP, DAILY_NEURON_CAP, checkResults } from "./ai";
 import { kvDailyCache } from "./cache";
-import { exchangeCode, githubUser } from "./github-oauth";
+import { githubToken, signIn } from "./github-oauth";
 import { categoryPage, ranked, renderPage, searchPage, sitemap } from "./pages";
 import { createPkcePair, getUpstreamAuthorizeUrl } from "./upstream-oauth";
 
@@ -37,7 +37,7 @@ const Snapshot = z.object({
   presets: z.array(z.object({ key: z.string(), title: z.string(), blurb: z.string(), period: z.object({ to: z.string() }), results: z.array(Listed) })),
 });
 
-const Session = z.object({ githubToken: z.string().min(1), login: z.string() });
+const Session = z.object({ userId: z.string().min(1), login: z.string() });
 const Login = z.object({ verifier: z.string(), next: z.string() });
 const SearchBody = z.object({ q: z.string().trim().min(2).max(80) });
 
@@ -213,7 +213,9 @@ async function search(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   const writer = writable.getWriter();
   const encoder = new TextEncoder();
   const send = (event: object) => writer.write(encoder.encode(`${JSON.stringify(event)}\n`));
-  const github = createGitHub(session.githubToken, kvDailyCache(env.CACHE_KV));
+  const token = await githubToken(env.CACHE_KV, session.userId);
+  if (!token) return json({ error: "sign-in required" }, 401);
+  const github = createGitHub(token, kvDailyCache(env.CACHE_KV));
 
   const run = (async () => {
     try {
@@ -254,10 +256,9 @@ async function callback(req: Request, url: URL, env: Env): Promise<Response> {
   await env.CACHE_KV.delete(`login:${state}`);
   if (url.searchParams.get("error")) return Response.redirect(`${url.origin}${stored.data.next}`, 302);
 
-  const githubToken = await exchangeCode(env, url.searchParams.get("code"), stored.data.verifier, `${url.origin}/auth/callback`);
-  const user = await githubUser(githubToken);
+  const user = await signIn(env, url.searchParams.get("code"), stored.data.verifier, `${url.origin}/auth/callback`);
   const id = randomId();
-  await env.CACHE_KV.put(`session:${id}`, JSON.stringify({ githubToken, login: user.login }), { expirationTtl: SESSION_TTL });
+  await env.CACHE_KV.put(`session:${id}`, JSON.stringify({ userId: String(user.id), login: user.login }), { expirationTtl: SESSION_TTL });
   console.log(`[web-auth] OK github:${user.login}`);
   return new Response(null, {
     status: 302,

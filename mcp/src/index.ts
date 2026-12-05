@@ -15,6 +15,7 @@ import {
 } from "@earlydays/engine";
 import { Props, authHandler } from "./auth";
 import { kvDailyCache } from "./cache";
+import { forgetGithubToken, githubToken } from "./github-oauth";
 import { handleWeb, refreshPresets, refreshSavedSearches } from "./web";
 
 const INSTRUCTIONS = `earlydays-trends shows which apps, tools and libraries people are adopting right now, measured live from GitHub, so you can recommend what's current instead of what you remember.
@@ -36,19 +37,27 @@ Reading the numbers:
 - gained = stars in the period; gainedPrevious = the period before. stage new = repo under a year old.
 - Stars can be bought. Weigh peakTwoDayShare (near 1 = a burst), and forks, watchers and contributors that look thin for the star count. No single number proves anything; say what you see.`;
 
+const RECONNECT =
+  "earlydays-trends is signed out of GitHub, so it can't measure anything right now. Before you answer from other sources, stop and ask the user to reconnect earlydays-trends (Claude Code: run /mcp and choose earlydays-trends; claude.ai and Claude Desktop: Settings, then Connectors). If they'd rather not, answer with your other tools.";
+
 async function respond(tool: string, input: unknown, run: (github: GitHub) => Promise<unknown>) {
-  const props = Props.parse(getMcpAuthContext()?.props);
-  console.log(`[tool] ${tool} github:${props.login} ${JSON.stringify(input)}`);
+  const props = Props.safeParse(getMcpAuthContext()?.props);
+  const token = props.success ? await githubToken(env.CACHE_KV, props.data.userId) : null;
+  if (!props.success || !token) {
+    console.log(`[tool] SIGNED-OUT ${tool} github:${props.data?.login ?? "unknown"}`);
+    return { content: [{ type: "text" as const, text: RECONNECT }], isError: true };
+  }
+  const { userId, login } = props.data;
+  console.log(`[tool] ${tool} github:${login} ${JSON.stringify(input)}`);
   try {
-    return { content: [{ type: "text" as const, text: JSON.stringify(await run(createGitHub(props.githubToken, kvDailyCache(env.CACHE_KV)))) }] };
+    return { content: [{ type: "text" as const, text: JSON.stringify(await run(createGitHub(token, kvDailyCache(env.CACHE_KV)))) }] };
   } catch (error) {
-    if (error instanceof GitHubError) {
-      const text =
-        error.status === 401
-          ? "GitHub rejected the token: access to earlydays-trends was revoked on GitHub. Reconnect the earlydays-trends MCP server to sign in again."
-          : error.message;
-      return { content: [{ type: "text" as const, text }], isError: true };
+    if (error instanceof GitHubError && error.status === 401) {
+      console.log(`[tool] REVOKED ${tool} github:${login}`);
+      await forgetGithubToken(env.CACHE_KV, userId);
+      return { content: [{ type: "text" as const, text: RECONNECT }], isError: true };
     }
+    if (error instanceof GitHubError) return { content: [{ type: "text" as const, text: error.message }], isError: true };
     throw error;
   }
 }

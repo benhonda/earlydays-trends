@@ -5,7 +5,7 @@ const GitHubToken = z.object({ access_token: z.string().min(1) });
 const GitHubUser = z.object({ id: z.number(), login: z.string() });
 export type GitHubUser = z.infer<typeof GitHubUser>;
 
-export async function exchangeCode(env: Env, code: string | null, verifier: string, redirectUri: string): Promise<string> {
+async function exchangeCode(env: Env, code: string | null, verifier: string, redirectUri: string): Promise<string> {
   if (!code) throw new AuthorizationError("invalid_request", { description: "GitHub sent no authorization code." });
   const res = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
@@ -27,9 +27,22 @@ export async function exchangeCode(env: Env, code: string | null, verifier: stri
   return parsed.data.access_token;
 }
 
-export async function githubUser(token: string): Promise<GitHubUser> {
+async function githubUser(token: string): Promise<GitHubUser> {
   const res = await fetch("https://api.github.com/user", {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "earlydays-trends" },
   });
   return GitHubUser.parse(await res.json());
 }
+
+const tokenKey = (userId: string) => `github-token:${userId}`;
+
+export async function signIn(env: Env, code: string | null, verifier: string, redirectUri: string): Promise<GitHubUser> {
+  const token = await exchangeCode(env, code, verifier, redirectUri);
+  const user = await githubUser(token);
+  await env.CACHE_KV.put(tokenKey(String(user.id)), token);
+  return user;
+}
+
+export const githubToken = (kv: KVNamespace, userId: string) => kv.get(tokenKey(userId));
+
+export const forgetGithubToken = (kv: KVNamespace, userId: string) => kv.delete(tokenKey(userId));
