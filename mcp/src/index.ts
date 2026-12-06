@@ -42,7 +42,7 @@ const RECONNECT =
 
 async function respond(tool: string, input: unknown, run: (github: GitHub) => Promise<unknown>) {
   const props = Props.safeParse(getMcpAuthContext()?.props);
-  const token = props.success ? await githubToken(env.CACHE_KV, props.data.userId) : null;
+  const token = props.success ? await githubToken(env, props.data.userId) : null;
   if (!props.success || !token) {
     console.log(`[tool] SIGNED-OUT ${tool} github:${props.data?.login ?? "unknown"}`);
     return { content: [{ type: "text" as const, text: RECONNECT }], isError: true };

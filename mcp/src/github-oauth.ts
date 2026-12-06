@@ -1,41 +1,41 @@
 import { AuthorizationError } from "@cloudflare/workers-oauth-provider";
 import { z } from "zod";
 
+const REFRESH_MARGIN_MS = 5 * 60 * 1000;
+
 const GitHubToken = z.object({
   access_token: z.string().min(1),
-  scope: z.string().optional(),
   expires_in: z.number().optional(),
   refresh_token: z.string().optional(),
 });
+const StoredToken = z.object({ access: z.string().min(1), refresh: z.string().nullable(), expiresAt: z.number().nullable() });
+type StoredToken = z.infer<typeof StoredToken>;
 const CheckedToken = z.object({ created_at: z.string(), updated_at: z.string(), expires_at: z.string().nullable().optional() });
-type AppCredentials = { GITHUB_CLIENT_ID: string; GITHUB_CLIENT_SECRET: string };
 const GitHubUser = z.object({ id: z.number(), login: z.string() });
 export type GitHubUser = z.infer<typeof GitHubUser>;
 
-async function exchangeCode(env: Env, code: string | null, verifier: string, redirectUri: string): Promise<string> {
-  if (!code) throw new AuthorizationError("invalid_request", { description: "GitHub sent no authorization code." });
+type AppCredentials = { GITHUB_CLIENT_ID: string; GITHUB_CLIENT_SECRET: string };
+type TokenStore = AppCredentials & { CACHE_KV: KVNamespace };
+
+async function requestToken(app: AppCredentials, grant: Record<string, string>): Promise<StoredToken | null> {
   const res = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: env.GITHUB_CLIENT_ID,
-      client_secret: env.GITHUB_CLIENT_SECRET,
-      code,
-      code_verifier: verifier,
-      redirect_uri: redirectUri,
-    }),
+    body: new URLSearchParams({ client_id: app.GITHUB_CLIENT_ID, client_secret: app.GITHUB_CLIENT_SECRET, ...grant }),
   });
   const body: unknown = await res.json();
   const parsed = GitHubToken.safeParse(body);
   if (!parsed.success) {
-    console.log(`[auth] DENIED github token exchange failed: ${JSON.stringify(body)}`);
-    throw new AuthorizationError("access_denied", { description: "GitHub sign-in failed." });
+    console.log(`[auth] DENIED github ${grant.grant_type ?? "code"} exchange failed: ${JSON.stringify(body)}`);
+    return null;
   }
-  const { access_token, scope, expires_in, refresh_token } = parsed.data;
-  console.log(
-    `[auth] TOKEN fp=${await fingerprint(access_token)} kind=${access_token.split("_")[0]} scope="${scope ?? ""}" expires_in=${expires_in ?? "none"} refresh=${refresh_token ? "yes" : "no"}`,
-  );
-  return access_token;
+  const { access_token, expires_in, refresh_token } = parsed.data;
+  return { access: access_token, refresh: refresh_token ?? null, expiresAt: expires_in ? Date.now() + expires_in * 1000 : null };
+}
+
+async function describe(token: StoredToken): Promise<string> {
+  const expires = token.expiresAt ? new Date(token.expiresAt).toISOString() : "never";
+  return `fp=${await fingerprint(token.access)} expires=${expires} refresh=${token.refresh ? "yes" : "no"}`;
 }
 
 export async function fingerprint(token: string): Promise<string> {
@@ -69,12 +69,33 @@ async function githubUser(token: string): Promise<GitHubUser> {
 
 const tokenKey = (userId: string) => `github-token:${userId}`;
 
+async function readToken(store: TokenStore, userId: string): Promise<StoredToken | null> {
+  const parsed = StoredToken.safeParse(await store.CACHE_KV.get(tokenKey(userId), "json"));
+  return parsed.success ? parsed.data : null;
+}
+
 export async function signIn(env: Env, code: string | null, verifier: string, redirectUri: string): Promise<GitHubUser> {
-  const token = await exchangeCode(env, code, verifier, redirectUri);
-  const user = await githubUser(token);
-  await env.CACHE_KV.put(tokenKey(String(user.id)), token);
-  console.log(`[token-check] github:${user.login} fp=${await fingerprint(token)} ${await checkToken(env, token)}`);
+  if (!code) throw new AuthorizationError("invalid_request", { description: "GitHub sent no authorization code." });
+  const token = await requestToken(env, { code, code_verifier: verifier, redirect_uri: redirectUri });
+  if (!token) throw new AuthorizationError("access_denied", { description: "GitHub sign-in failed." });
+  const user = await githubUser(token.access);
+  await env.CACHE_KV.put(tokenKey(String(user.id)), JSON.stringify(token));
+  console.log(`[auth] TOKEN github:${user.login} ${await describe(token)}`);
   return user;
 }
 
-export const githubToken = (kv: KVNamespace, userId: string) => kv.get(tokenKey(userId));
+export async function githubToken(store: TokenStore, userId: string): Promise<string | null> {
+  const stored = await readToken(store, userId);
+  if (!stored) return null;
+  if (stored.expiresAt === null || Date.now() < stored.expiresAt - REFRESH_MARGIN_MS) return stored.access;
+  const refreshed = stored.refresh ? await requestToken(store, { grant_type: "refresh_token", refresh_token: stored.refresh }) : null;
+  if (refreshed) {
+    await store.CACHE_KV.put(tokenKey(userId), JSON.stringify(refreshed));
+    console.log(`[auth] REFRESHED github-id:${userId} ${await describe(refreshed)}`);
+    return refreshed.access;
+  }
+  const latest = await readToken(store, userId);
+  const refreshedElsewhere = latest && latest.access !== stored.access ? latest.access : null;
+  console.log(`[auth] REFRESH-FAILED github-id:${userId} ${await describe(stored)} refreshed-elsewhere=${refreshedElsewhere ? "yes" : "no"}`);
+  return refreshedElsewhere;
+}

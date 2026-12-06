@@ -213,7 +213,7 @@ async function search(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   const writer = writable.getWriter();
   const encoder = new TextEncoder();
   const send = (event: object) => writer.write(encoder.encode(`${JSON.stringify(event)}\n`));
-  const token = await githubToken(env.CACHE_KV, session.userId);
+  const token = await githubToken(env, session.userId);
   if (!token) return json({ error: "sign-in required" }, 401);
   const github = createGitHub(token, kvDailyCache(env.CACHE_KV));
 
