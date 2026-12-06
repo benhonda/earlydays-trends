@@ -83,6 +83,13 @@ tasks:
     cmds:
       - bunx wrangler deploy {{.CLI_ARGS}}
 
+  mcp:logs:
+    desc: Search past Worker logs (last 7 days). Usage, task mcp:logs -- <from> <to> [text]
+    dir: mcp
+    env: *cf-env
+    cmds:
+      - bash scripts/logs.sh {{.CLI_ARGS}}
+
   mcp:tail:
     desc: Stream live Worker logs (auth events, errors)
     dir: mcp

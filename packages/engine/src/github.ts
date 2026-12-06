@@ -36,6 +36,7 @@ export class GitHubError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly requestId: string | null,
   ) {
     super(message);
   }
@@ -59,6 +60,7 @@ export function createGitHub(token: string, cache: DailyCache = noCache) {
     });
     if (res.ok) return res;
     const body = await res.text();
+    const requestId = res.headers.get("x-github-request-id");
     if (res.status === 403 || res.status === 429) {
       const reset = Number(res.headers.get("x-ratelimit-reset"));
       const waitMs = reset * 1000 - Date.now() + 1000;
@@ -68,9 +70,9 @@ export function createGitHub(token: string, cache: DailyCache = noCache) {
         return request(path, true);
       }
       const at = reset ? new Date(reset * 1000).toISOString() : "unknown";
-      throw new GitHubError(res.status, `GitHub rate limit hit on ${path}. Resets at ${at}. ${body}`);
+      throw new GitHubError(res.status, `GitHub rate limit hit on ${path}. Resets at ${at}. ${body}`, requestId);
     }
-    throw new GitHubError(res.status, `GitHub ${res.status} on ${path}: ${body}`);
+    throw new GitHubError(res.status, `GitHub ${res.status} on ${path}: ${body}`, requestId);
   }
 
   return {
