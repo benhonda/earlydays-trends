@@ -44,5 +44,3 @@ export async function signIn(env: Env, code: string | null, verifier: string, re
 }
 
 export const githubToken = (kv: KVNamespace, userId: string) => kv.get(tokenKey(userId));
-
-export const forgetGithubToken = (kv: KVNamespace, userId: string) => kv.delete(tokenKey(userId));

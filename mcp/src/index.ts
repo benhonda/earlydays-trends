@@ -15,7 +15,7 @@ import {
 } from "@earlydays/engine";
 import { Props, authHandler } from "./auth";
 import { kvDailyCache } from "./cache";
-import { forgetGithubToken, githubToken } from "./github-oauth";
+import { githubToken } from "./github-oauth";
 import { handleWeb, refreshPresets, refreshSavedSearches } from "./web";
 
 const INSTRUCTIONS = `earlydays-trends shows which apps, tools and libraries people are adopting right now, measured live from GitHub, so you can recommend what's current instead of what you remember.
@@ -47,14 +47,13 @@ async function respond(tool: string, input: unknown, run: (github: GitHub) => Pr
     console.log(`[tool] SIGNED-OUT ${tool} github:${props.data?.login ?? "unknown"}`);
     return { content: [{ type: "text" as const, text: RECONNECT }], isError: true };
   }
-  const { userId, login } = props.data;
+  const { login } = props.data;
   console.log(`[tool] ${tool} github:${login} ${JSON.stringify(input)}`);
   try {
     return { content: [{ type: "text" as const, text: JSON.stringify(await run(createGitHub(token, kvDailyCache(env.CACHE_KV)))) }] };
   } catch (error) {
     if (error instanceof GitHubError && error.status === 401) {
       console.log(`[tool] REVOKED ${tool} github:${login} ${error.message}`);
-      await forgetGithubToken(env.CACHE_KV, userId);
       return { content: [{ type: "text" as const, text: RECONNECT }], isError: true };
     }
     if (error instanceof GitHubError) return { content: [{ type: "text" as const, text: error.message }], isError: true };
