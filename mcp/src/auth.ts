@@ -89,7 +89,7 @@ async function callback(req: Request, env: Env) {
     return new Response(null, { status: 302, headers });
   }
 
-  const user = await signIn(env, params.get("code"), UpstreamData.parse(data).verifier, new URL("/callback", req.url).href);
+  const user = await signIn(env, params.get("code"), UpstreamData.parse(data).verifier, new URL("/callback", req.url).href, "Claude (MCP)");
   console.log(`[auth] OK github:${user.login}`);
 
   const props: Props = { userId: String(user.id), login: user.login };

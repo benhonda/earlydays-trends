@@ -1,5 +1,6 @@
 import { AuthorizationError } from "@cloudflare/workers-oauth-provider";
 import { z } from "zod";
+import { recordSignIn, type Via } from "./notify";
 
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
@@ -74,13 +75,14 @@ async function readToken(store: TokenStore, userId: string): Promise<StoredToken
   return parsed.success ? parsed.data : null;
 }
 
-export async function signIn(env: Env, code: string | null, verifier: string, redirectUri: string): Promise<GitHubUser> {
+export async function signIn(env: Env, code: string | null, verifier: string, redirectUri: string, via: Via): Promise<GitHubUser> {
   if (!code) throw new AuthorizationError("invalid_request", { description: "GitHub sent no authorization code." });
   const token = await requestToken(env, { code, code_verifier: verifier, redirect_uri: redirectUri });
   if (!token) throw new AuthorizationError("access_denied", { description: "GitHub sign-in failed." });
   const user = await githubUser(token.access);
   await env.CACHE_KV.put(tokenKey(String(user.id)), JSON.stringify(token));
   console.log(`[auth] TOKEN github:${user.login} ${await describe(token)}`);
+  await recordSignIn(env, user, via);
   return user;
 }
 

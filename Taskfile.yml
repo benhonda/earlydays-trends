@@ -61,6 +61,15 @@ tasks:
     cmds:
       - bunx wrangler secret put GITHUB_CLIENT_SECRET
 
+  mcp:secret:notify:
+    desc: Set the CD2 API key and the address that gets new-user emails and the weekly digest
+    dir: mcp
+    interactive: true
+    env: *cf-env
+    cmds:
+      - bunx wrangler secret put CD2_API_KEY
+      - bunx wrangler secret put NOTIFY_EMAIL
+
   mcp:dev:
     desc: Run the Worker + MCP Inspector together (mprocs)
     dir: mcp

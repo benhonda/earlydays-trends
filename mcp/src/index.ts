@@ -16,6 +16,7 @@ import {
 import { Props, authHandler } from "./auth";
 import { kvDailyCache } from "./cache";
 import { checkToken, fingerprint, githubToken } from "./github-oauth";
+import { recordUse, weeklyDigest } from "./notify";
 import { handleWeb, refreshPresets, refreshSavedSearches } from "./web";
 
 const INSTRUCTIONS = `earlydays-trends shows which apps, tools and libraries people are adopting right now, measured live from GitHub, so you can recommend what's current instead of what you remember.
@@ -40,7 +41,7 @@ Reading the numbers:
 const RECONNECT =
   "earlydays-trends is signed out of GitHub, so it can't measure anything right now. Before you answer from other sources, stop and ask the user to reconnect earlydays-trends (Claude Code: run /mcp and choose earlydays-trends; claude.ai and Claude Desktop: Settings, then Connectors). If they'd rather not, answer with your other tools.";
 
-async function respond(tool: string, input: unknown, run: (github: GitHub) => Promise<unknown>) {
+async function respond(tool: string, input: unknown, query: string | null, run: (github: GitHub) => Promise<unknown>) {
   const props = Props.safeParse(getMcpAuthContext()?.props);
   const token = props.success ? await githubToken(env, props.data.userId) : null;
   if (!props.success || !token) {
@@ -50,6 +51,7 @@ async function respond(tool: string, input: unknown, run: (github: GitHub) => Pr
   const { login } = props.data;
   const fp = await fingerprint(token);
   console.log(`[tool] ${tool} github:${login} fp=${fp} ${JSON.stringify(input)}`);
+  await recordUse(env, login, query);
   try {
     return { content: [{ type: "text" as const, text: JSON.stringify(await run(createGitHub(token, kvDailyCache(env.CACHE_KV)))) }] };
   } catch (error) {
@@ -75,7 +77,7 @@ function createServer() {
       inputSchema: FindRisingInput,
       annotations,
     },
-    (input) => respond("find_software", input, (github) => findRising(github, input)),
+    (input) => respond("find_software", input, input.queries.join(", "), (github) => findRising(github, input)),
   );
   server.registerTool(
     "measure_repos",
@@ -85,7 +87,7 @@ function createServer() {
       inputSchema: MeasureReposInput,
       annotations,
     },
-    (input) => respond("measure_repos", input, (github) => measureRepos(github, input)),
+    (input) => respond("measure_repos", input, null, (github) => measureRepos(github, input)),
   );
   server.registerTool(
     "star_history",
@@ -94,7 +96,7 @@ function createServer() {
       inputSchema: StarHistoryInput,
       annotations,
     },
-    (input) => respond("star_history", input, (github) => starHistory(github, input)),
+    (input) => respond("star_history", input, null, (github) => starHistory(github, input)),
   );
   return server;
 }
@@ -122,6 +124,7 @@ const provider = new OAuthProvider<Env>({
 const SCHEDULE = {
   "20 0 * * *": refreshPresets,
   "5 * * * *": refreshSavedSearches,
+  "0 13 * * 1": weeklyDigest,
 };
 
 const MCP_PATHS =new Set(["/mcp", "/authorize", "/token", "/register", "/callback"]);

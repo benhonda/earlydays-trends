@@ -3,6 +3,7 @@ import { z } from "zod";
 import { BACKGROUND_NEURON_CAP, DAILY_NEURON_CAP, checkResults } from "./ai";
 import { kvDailyCache } from "./cache";
 import { githubToken, signIn } from "./github-oauth";
+import { recordUse } from "./notify";
 import { categoryPage, ranked, renderPage, searchPage, sitemap } from "./pages";
 import { createPkcePair, getUpstreamAuthorizeUrl } from "./upstream-oauth";
 
@@ -208,6 +209,7 @@ async function search(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   const used = Number((await env.CACHE_KV.get(usedKey)) ?? 0);
   if (used >= SEARCHES_PER_DAY) return json({ error: `You've run ${SEARCHES_PER_DAY} searches today. Saved searches still open, and new ones work again after midnight UTC.` }, 429);
   await env.CACHE_KV.put(usedKey, String(used + 1), { expirationTtl: 2 * 86400 });
+  await recordUse(env, session.login, `website: ${body.data.q}`);
 
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();
@@ -256,7 +258,7 @@ async function callback(req: Request, url: URL, env: Env): Promise<Response> {
   await env.CACHE_KV.delete(`login:${state}`);
   if (url.searchParams.get("error")) return Response.redirect(`${url.origin}${stored.data.next}`, 302);
 
-  const user = await signIn(env, url.searchParams.get("code"), stored.data.verifier, `${url.origin}/auth/callback`);
+  const user = await signIn(env, url.searchParams.get("code"), stored.data.verifier, `${url.origin}/auth/callback`, "earlydays.dev");
   const id = randomId();
   await env.CACHE_KV.put(`session:${id}`, JSON.stringify({ userId: String(user.id), login: user.login }), { expirationTtl: SESSION_TTL });
   console.log(`[web-auth] OK github:${user.login}`);
