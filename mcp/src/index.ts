@@ -53,7 +53,7 @@ async function respond(tool: string, input: unknown, run: (github: GitHub) => Pr
     return { content: [{ type: "text" as const, text: JSON.stringify(await run(createGitHub(token, kvDailyCache(env.CACHE_KV)))) }] };
   } catch (error) {
     if (error instanceof GitHubError && error.status === 401) {
-      console.log(`[tool] REVOKED ${tool} github:${login}`);
+      console.log(`[tool] REVOKED ${tool} github:${login} ${error.message}`);
       await forgetGithubToken(env.CACHE_KV, userId);
       return { content: [{ type: "text" as const, text: RECONNECT }], isError: true };
     }
